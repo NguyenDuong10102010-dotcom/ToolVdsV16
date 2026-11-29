@@ -1819,7 +1819,7 @@ static void NDSettingsOpen(void) {
         NSString *bgn = bm == 1 ? @"Đang dùng: ảnh" : (bm == 2 ? @"Đang dùng: GIF" : (bm == 3 ? @"Đang dùng: video" : @"Đang dùng: nền theo phong cách"));
         int dimPct = (int)lround(TBgDim() * 100);
         return @[
-            @{@"t": @"Phong cách", @"id": @"s1", @"items": @[NDT(@"moon.stars.fill", @"Đen ngầu", th == 0, YES, ^{ [UD() setInteger:0 forKey:@"nd.theme"]; }), NDT(@"heart.fill", @"Dễ thương", th == 1, YES, ^{ [UD() setInteger:1 forKey:@"nd.theme"]; })]},
+            @{@"t": @"Phong cách", @"id": @"s1", @"items": @[NDT(@"moon.stars.fill", @"Đen ", th == 0, YES, ^{ [UD() setInteger:0 forKey:@"nd.theme"]; }), NDT(@"heart.fill", @"Dễ thương", th == 1, YES, ^{ [UD() setInteger:1 forKey:@"nd.theme"]; })]},
             @{@"t": @"Màu (mix 2 màu)", @"id": @"s2", @"items": @[@{@"k": @"sw"}, NDT(@"paintpalette.fill", @"Màu chính", NO, NO, ^{ NDColChoose(1); }), NDT(@"paintpalette", @"Màu phụ", NO, NO, ^{ NDColChoose(2); }),
                 NDR(@"Về màu mặc định", nil, 3, NO, YES, nil, ^{ for (int c = 1; c <= 2; c++) [UD() removeObjectForKey:[NSString stringWithFormat:@"nd.c%d.%d", c, TTheme()]]; gTintCache = nil; })]},
             @{@"t": @"Hiệu ứng", @"id": @"s3", @"items": @[
