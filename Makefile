@@ -1,5 +1,5 @@
 # Build dylib THUẦN (không link CydiaSubstrate) -> chạy được khi ký bằng ksign/esign/gbox/feather
-TARGET := iphone:clang:latest:13.0
+TARGET := iphone:clang:16.5:13.0
 ARCHS = arm64
 INSTALL_TARGET_PROCESSES =
 
@@ -12,7 +12,7 @@ include $(THEOS)/makefiles/common.mk
 
 LIBRARY_NAME = ngduong
 ngduong_FILES = Tweak.m
-ngduong_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
+ngduong_CFLAGS = -Wno-unguarded-availability-new -Wno-error -ferror-limit=0 -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
 ngduong_FRAMEWORKS = CoreMotion AudioToolbox UIKit Foundation PhotosUI AVFoundation CoreImage QuartzCore CoreGraphics Security CoreText ImageIO
 # @rpath: các trình ký inject dylib rồi tự sửa đường dẫn; KHÔNG dùng /usr/lib hay /Library/MobileSubstrate
 ngduong_INSTALL_PATH = @rpath
