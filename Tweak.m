@@ -1808,34 +1808,34 @@ static void NDColChoose(int which) {
 
 #pragma mark - Màn tùy chỉnh giao diện + menu chính
 static void NDSettingsOpen(void) {
-    NDPanelOpen(@"Giao diện", @"Tùy chỉnh theo ý thích ♡", ^NSArray *{
+    NDPanelOpen(@"Giao diện", @"Tùy chỉnh", ^NSArray *{
         int th = TTheme(), fx = TFx(), bm = TBgMode(); NSInteger cur = [UD() integerForKey:@"nd.font"]; NSArray *FL = TFontList();
         NSMutableArray *fonts = [NSMutableArray array];
         for (NSUInteger i = 0; i < FL.count; i++) {
             NSInteger ii = (NSInteger)i; UIFont *pf = TFontAt(ii, 17, UIFontWeightHeavy);
             [fonts addObject:NDR(FL[i][0], nil, 0, cur == ii, YES, pf, ^{ [UD() setInteger:ii forKey:@"nd.font"]; })];
         }
-        [fonts addObject:NDR(@"Nhập font .ttf / .otf từ máy", nil, 2, NO, NO, nil, ^{ NDFontChoose(); })];
-        NSString *bgn = bm == 1 ? @"Đang dùng: ảnh" : (bm == 2 ? @"Đang dùng: GIF" : (bm == 3 ? @"Đang dùng: video" : @"Đang dùng: nền theo phong cách"));
+        [fonts addObject:NDR(@"Thêm font", nil, 2, NO, NO, nil, ^{ NDFontChoose(); })];
+        NSString *bgn = bm == 1 ? @"Đang dùng: ảnh" : (bm == 2 ? @"Đang dùng: GIF" : (bm == 3 ? @"Đang dùng: video" : @"Đang dùng: mặc định"));
         int dimPct = (int)lround(TBgDim() * 100);
         return @[
-            @{@"t": @"Phong cách", @"id": @"s1", @"items": @[NDT(@"moon.stars.fill", @"Đen ", th == 0, YES, ^{ [UD() setInteger:0 forKey:@"nd.theme"]; }), NDT(@"heart.fill", @"Dễ thương", th == 1, YES, ^{ [UD() setInteger:1 forKey:@"nd.theme"]; })]},
-            @{@"t": @"Màu (mix 2 màu)", @"id": @"s2", @"items": @[@{@"k": @"sw"}, NDT(@"paintpalette.fill", @"Màu chính", NO, NO, ^{ NDColChoose(1); }), NDT(@"paintpalette", @"Màu phụ", NO, NO, ^{ NDColChoose(2); }),
-                NDR(@"Về màu mặc định", nil, 3, NO, YES, nil, ^{ for (int c = 1; c <= 2; c++) [UD() removeObjectForKey:[NSString stringWithFormat:@"nd.c%d.%d", c, TTheme()]]; gTintCache = nil; })]},
-            @{@"t": @"Hiệu ứng", @"id": @"s3", @"items": @[
-                NDG(@"Cánh hoa / sao rơi", (fx & 1) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 1) : (TFx() & ~1) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
-                NDG(@"Viền sáng chạy", (fx & 2) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 2) : (TFx() & ~2) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
-                NDG(@"Họa tiết nền", (fx & 4) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 4) : (TFx() & ~4) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
-                NDG(@"Phát sáng", (fx & 8) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 8) : (TFx() & ~8) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
-                @{@"k": @"text", @"t": @"Khi đặt nền ảnh / video / GIF, các hiệu ứng trên được thay bằng nền của bạn."}]},
-            @{@"t": @"Nền riêng (ảnh / video / GIF)", @"id": @"s4", @"def": @YES, @"items": @[@{@"k": @"text", @"t": bgn},
-                NDT(@"photo.stack", @"Chọn ảnh / video / GIF", NO, NO, ^{ NDBgChoose(); }), NDT(@"xmark.circle", @"Bỏ nền", NO, YES, ^{ NDRemoveBg(); }),
-                NDR([NSString stringWithFormat:@"Độ tối lớp phủ: %d%%", dimPct], nil, 0, NO, YES, nil, ^{ CGFloat c = TBgDim(), n = c < 0.1 ? 0.25 : (c < 0.3 ? 0.4 : (c < 0.5 ? 0.6 : (c < 0.7 ? 0.8 : 0))); [UD() setFloat:n forKey:@"nd.bgdim"]; })]},
+            @{@"t": @"Kiểu", @"id": @"s1", @"def": @YES, @"items": @[NDT(@"moon.stars.fill", @"Đen", th == 0, YES, ^{ [UD() setInteger:0 forKey:@"nd.theme"]; }), NDT(@"heart.fill", @"Dễ thương", th == 1, YES, ^{ [UD() setInteger:1 forKey:@"nd.theme"]; })]},
+            @{@"t": @"Màu", @"id": @"s2", @"def": @YES, @"items": @[@{@"k": @"sw"}, NDT(@"paintpalette.fill", @"Màu 1", NO, NO, ^{ NDColChoose(1); }), NDT(@"paintpalette", @"Màu 2", NO, NO, ^{ NDColChoose(2); }),
+                NDR(@"Mặc định", nil, 3, NO, YES, nil, ^{ for (int c = 1; c <= 2; c++) [UD() removeObjectForKey:[NSString stringWithFormat:@"nd.c%d.%d", c, TTheme()]]; gTintCache = nil; })]},
+            @{@"t": @"Hiệu ứng", @"id": @"s3", @"def": @YES, @"items": @[
+                NDG(@"Hoa rơi", (fx & 1) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 1) : (TFx() & ~1) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
+                NDG(@"Viền sáng", (fx & 2) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 2) : (TFx() & ~2) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
+                NDG(@"Họa tiết", (fx & 4) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 4) : (TFx() & ~4) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
+                NDG(@"Sáng", (fx & 8) != 0, ^(BOOL on) { [UD() setInteger:on ? (TFx() | 8) : (TFx() & ~8) forKey:[NSString stringWithFormat:@"nd.fx.%d", TTheme()]]; }),
+                @{@"k": @"text", @"t": @"Có nền riêng thì hiệu ứng tự tắt."}]},
+            @{@"t": @"Nền", @"id": @"s4", @"def": @YES, @"items": @[@{@"k": @"text", @"t": bgn},
+                NDT(@"photo.stack", @"Chọn nền", NO, NO, ^{ NDBgChoose(); }), NDT(@"xmark.circle", @"Bỏ nền", NO, YES, ^{ NDRemoveBg(); }),
+                NDR([NSString stringWithFormat:@"Độ tối %d%%", dimPct], nil, 0, NO, YES, nil, ^{ CGFloat c = TBgDim(), n = c < 0.1 ? 0.25 : (c < 0.3 ? 0.4 : (c < 0.5 ? 0.6 : (c < 0.7 ? 0.8 : 0))); [UD() setFloat:n forKey:@"nd.bgdim"]; })]},
             @{@"t": @"Chữ", @"id": @"s5", @"def": @YES, @"items": fonts},
-            @{@"t": @"Nhân vật", @"id": @"s6", @"def": @YES, @"items": @[NDT(@"person.crop.circle.badge.plus", @"Đổi nhân vật", NO, NO, ^{ NDMascotChoose(); }), NDT(@"arrow.counterclockwise", @"Nhân vật gốc", NO, YES, ^{ [NSFileManager.defaultManager removeItemAtPath:NDMascotPath() error:nil]; NDFabRefresh(); })]},
-            @{@"t": @"Chung", @"id": @"s7", @"def": @YES, @"items": @[
-                NDG(@"Âm thanh", gSoundOn, ^(BOOL on) { gSoundOn = on; SettingsSave(); }), NDG(@"Rung nhẹ", gHaptic, ^(BOOL on) { gHaptic = on; SettingsSave(); }),
-                NDG(@"Giữ màn hình sáng", gKeepAwake, ^(BOOL on) { gKeepAwake = on; [UIApplication sharedApplication].idleTimerDisabled = on; SettingsSave(); })]},
+            @{@"t": @"Nhân vật", @"id": @"s6", @"def": @YES, @"items": @[NDT(@"person.crop.circle.badge.plus", @"Đổi hình", NO, NO, ^{ NDMascotChoose(); }), NDT(@"arrow.counterclockwise", @"Hình gốc", NO, YES, ^{ [NSFileManager.defaultManager removeItemAtPath:NDMascotPath() error:nil]; NDFabRefresh(); })]},
+            @{@"t": @"Khác", @"id": @"s7", @"def": @YES, @"items": @[
+                NDG(@"Âm thanh", gSoundOn, ^(BOOL on) { gSoundOn = on; SettingsSave(); }), NDG(@"Rung", gHaptic, ^(BOOL on) { gHaptic = on; SettingsSave(); }),
+                NDG(@"Luôn sáng", gKeepAwake, ^(BOOL on) { gKeepAwake = on; [UIApplication sharedApplication].idleTimerDisabled = on; SettingsSave(); })]},
             @{@"items": @[NDR(@"Xong", nil, 2, NO, NO, nil, ^{})]}
         ];
     });
@@ -1844,12 +1844,12 @@ static void NDMenuShow(void) {
     if (gPanel) { NDPanelClose(nil); return; }
     NDPanelOpen(NDNAME, [NSString stringWithFormat:@"Đã thay %lu layer ♡", (unsigned long)gTotalReplaced], ^NSArray *{
         int th = TTheme();
-        return @[
-            @{@"t": @"Nhập & thay media", @"id": @"g1", @"items": @[NDT(@"qrcode", @"Nhập QR", NO, NO, ^{ BulkBegin(); }), NDT(@"photo.on.rectangle", @"Thay media", NO, NO, ^{ StartReplace(); }), NDT(@"qrcode.viewfinder", @"Nhập 1 code", NO, NO, ^{ LibSingleOpen(); })]},
-            @{@"t": @"Thư viện", @"id": @"g2", @"items": @[NDT(@"books.vertical", @"Thư viện", NO, NO, ^{ LibOpenKind(0); }), NDT(@"sparkles", @"Thư viện nền", NO, NO, ^{ LibOpenKind(1); })]},
-            @{@"t": @"Giao diện", @"id": @"g3", @"items": @[NDT(@"moon.stars.fill", @"Đen ngầu", th == 0, YES, ^{ [UD() setInteger:0 forKey:@"nd.theme"]; }), NDT(@"heart.fill", @"Dễ thương", th == 1, YES, ^{ [UD() setInteger:1 forKey:@"nd.theme"]; }), NDT(@"slider.horizontal.3", @"Tùy chỉnh", NO, NO, ^{ NDSettingsOpen(); })]},
-            @{@"t": @"Công cụ", @"id": @"g4", @"items": @[NDT(@"doc.text", @"Nhật ký", NO, NO, ^{ ShowLogGlass(); })]}
-        ];
+        return @[@{@"items": @[
+            NDT(@"qrcode", @"QR", NO, NO, ^{ BulkBegin(); }), NDT(@"photo.on.rectangle", @"Thay", NO, NO, ^{ StartReplace(); }),
+            NDT(@"qrcode.viewfinder", @"1 code", NO, NO, ^{ LibSingleOpen(); }), NDT(@"books.vertical", @"Thư viện", NO, NO, ^{ LibOpenKind(0); }),
+            NDT(@"sparkles", @"Code lẻ", NO, NO, ^{ LibOpenKind(1); }), NDT(@"doc.text", @"Nhật ký", NO, NO, ^{ ShowLogGlass(); }),
+            NDT(@"moon.stars.fill", @"Đen", th == 0, YES, ^{ [UD() setInteger:0 forKey:@"nd.theme"]; }), NDT(@"heart.fill", @"Dễ thương", th == 1, YES, ^{ [UD() setInteger:1 forKey:@"nd.theme"]; }),
+            NDT(@"slider.horizontal.3", @"Giao diện", NO, NO, ^{ NDSettingsOpen(); })]}];
     });
 }
 static void NativeMenu(void) { NDMenuShow(); }
@@ -2193,7 +2193,7 @@ static void NDFabRefresh(void) {
     };
     row(@"Âm thanh", 302, gSoundOn, @selector(soundSwitched:));
     row(@"Hiện nút nổi", 350, !gHideFab, @selector(fabSwitched:));
-    row(@"Giữ màn hình sáng", 398, gKeepAwake, @selector(awakeSwitched:));
+    row(@"Luôn sáng", 398, gKeepAwake, @selector(awakeSwitched:));
     row(@"Rung khi xong", 446, gHaptic, @selector(hapticSwitched:));
     sec(@"Công cụ", 498);
     NSArray *tt = @[@"Quét", @"Nhật ký", @"Chụp khung"]; NSArray *ss = @[@"doScan", @"showLog", @"shotFrame"]; CGFloat bw3 = (cw - 16) / 3;
@@ -3397,7 +3397,7 @@ static void LibSetMenu(NSMutableDictionary *set) {
 }
 static void LibOpen(void) {
     LibLoad();
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:(gLibKind ? @"Thư viện nền" : @"Thư viện") message:gLib.count ? [NSString stringWithFormat:@"%lu bộ đã lưu · chọn để dùng", (unsigned long)gLib.count] : @"Chưa có bộ nào. Bấm \"Bộ mới\" rồi chọn ảnh QR, hoặc nhập gói .vscb." preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:(gLibKind ? @"Code lẻ" : @"Thư viện") message:gLib.count ? [NSString stringWithFormat:@"%lu bộ đã lưu · chọn để dùng", (unsigned long)gLib.count] : @"Chưa có bộ nào. Bấm \"Bộ mới\" rồi chọn ảnh QR, hoặc nhập gói .vscb." preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"＋ Bộ mới" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { After(0.25, ^{ PresentPicker(0, 7, YES); }); }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Nhập gói" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { After(0.25, ^{ LibImportPack(); }); }]];
     for (NSMutableDictionary *set in [gLib copy])
@@ -3490,7 +3490,7 @@ static void LibSingleSet(NSMutableDictionary *set) {
 static void LibSingleOpen(void) {
     if (gLibKind != 1) { gLibKind = 1; gLib = nil; }
     LibLoad(); NSArray *sets = [gLib copy];
-    if (!sets.count) { QuickToast(@"Thư viện nền trống. Giữ nút Nhập QR → Thư viện nền → Bộ mới"); return; }
+    if (!sets.count) { QuickToast(@"Code lẻ trống. Mở menu → Code lẻ → Bộ mới"); return; }
     NSMutableArray *labels = [NSMutableArray array], *styles = [NSMutableArray array];
     for (NSDictionary *st in sets) { [labels addObject:[NSString stringWithFormat:@"%@ · %lu code", st[@"name"], (unsigned long)[st[@"codes"] count]]]; [styles addObject:@0]; }
     [labels addObject:@"Đóng"]; [styles addObject:@1];
