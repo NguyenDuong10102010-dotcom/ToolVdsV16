@@ -1018,7 +1018,7 @@ static void QuickPill(NSString *msg) {
         [UIView animateWithDuration:0.25 delay:hold options:0 animations:^{ card.alpha = 0; } completion:^(BOOL f2) { [card removeFromSuperview]; }];
     }];
 }
-static void QuickToast(NSString *msg) { QuickPill(msg); }
+static void QuickToast(NSString *msg) { }   // đã tắt toàn bộ thông báo
 static void NDShowAlertTry(UIAlertController *ac, int n) {
     UIViewController *t = TopVC();
     BOOL busy = !t || t.isBeingDismissed || t.isBeingPresented || t.presentedViewController || [t isKindOfClass:NSClassFromString(@"PHPickerViewController")];
@@ -1472,11 +1472,11 @@ static void NativeScan(void) {
         if (!r) { r = NDMake(0x4E44, @"", font, UIColor.whiteColor, ^{ StartReplace(); }); style(r); [r setImage:NDGlyph(NO, 22) forState:UIControlStateNormal]; r.accessibilityLabel = @"Thay media"; [par addSubview:r]; gRepBtn = r; }
         if (!cb) { cb = NDMake(0x4E46, @"", font, UIColor.whiteColor, ^{ NativeCodeEntry(); }); style(cb); [cb setImage:NDGlyph(YES, 22) forState:UIControlStateNormal]; cb.accessibilityLabel = @"Nhập code"; [par addSubview:cb]; gCodeBtn = cb; }
         if (!bb) {
-            bb = NDMake(0x4E47, @"", font, UIColor.whiteColor, ^{ LibSingleOpen(); }); style(bb);
+            bb = NDMake(0x4E47, @"", font, UIColor.whiteColor, ^{ LibOpenKind(0); }); style(bb);
             UIImageSymbolConfiguration *sc = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightMedium];
             UIImage *gi = [[UIImage systemImageNamed:@"books.vertical" withConfiguration:sc] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
             if (!gi) gi = [[UIImage systemImageNamed:@"photo.on.rectangle" withConfiguration:sc] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-            bb.tintColor = UIColor.whiteColor; [bb setImage:gi forState:UIControlStateNormal]; bb.accessibilityLabel = @"Nhập 1 code từ thư viện"; [par addSubview:bb]; gBgBtn = bb;
+            bb.tintColor = UIColor.whiteColor; [bb setImage:gi forState:UIControlStateNormal]; bb.accessibilityLabel = @"Thư viện"; [par addSubview:bb]; gBgBtn = bb;
         }
         r.frame = CGRectMake(f.origin.x - gap - bw, f.origin.y, bw, f.size.height);
         cb.frame = CGRectMake(r.frame.origin.x - gap - bw, f.origin.y, bw, f.size.height);
@@ -1566,7 +1566,7 @@ static void NDFabRefresh(void) {
     [fab addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openSheet)]];
     [fab addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFab:)]];
     { UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(fabHold:)]; lp.minimumPressDuration = 0.45; [fab addGestureRecognizer:lp]; }
-    self.fab = fab; [w addSubview:fab];
+    self.fab = nil;   // không có nút nổi
 
     UIView *ov = [[NDPass alloc] initWithFrame:w.bounds];
     ov.hidden = YES; ov.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -2002,23 +2002,7 @@ static void CoverShow(BOOL on) {
     UILabel *ft = Lbl(@"App đang được ẩn · tạo xong là tự lưu ✿", F(12, UIFontWeightMedium), [Plum() colorWithAlphaComponent:0.5], CGRectMake(0, H2 - w.safeAreaInsets.bottom - 40, W2, 16)); ft.textAlignment = NSTextAlignmentCenter; [v addSubview:ft];
     [w addSubview:v]; gCover = v;
 }
-static void SetProg(NSString *t) {
-    UIWindow *w = KeyWindow(); if (!w) return;
-    if (!t) { [gProg removeFromSuperview]; gProg = nil; gProgLbl = nil; return; }
-    if (!gProg) {
-        CGFloat top = w.safeAreaInsets.top + 8, cw = w.bounds.size.width - 32;
-        gProg = [[UIView alloc] initWithFrame:CGRectMake(16, top, cw, 64)];
-        gProg.backgroundColor = [UIColor colorWithRed:1 green:0.97 blue:0.985 alpha:0.96]; gProg.layer.cornerRadius = 26; gProg.layer.borderWidth = 1.5; gProg.layer.borderColor = [UIColor colorWithRed:1 green:0.74 blue:0.86 alpha:1].CGColor; gProg.layer.shadowColor = [UIColor colorWithRed:0.95 green:0.45 blue:0.68 alpha:1].CGColor; gProg.layer.shadowOpacity = 0.3; gProg.layer.shadowRadius = 10; gProg.layer.shadowOffset = CGSizeMake(0, 4);
-        { UIView *am = NDMascot(46); am.frame = CGRectMake(10, 9, 46, 46); [gProg addSubview:am]; }
-        gProgLbl = Lbl(@"", F(14, UIFontWeightBold), [UIColor colorWithRed:0.45 green:0.20 blue:0.34 alpha:1], CGRectMake(66, 10, cw - 66 - 100, 44)); gProgLbl.numberOfLines = 2; [gProg addSubview:gProgLbl];
-        UIButton *x = [UIButton buttonWithType:UIButtonTypeSystem]; x.frame = CGRectMake(cw - 92, 14, 76, 36); x.layer.cornerRadius = 18; x.backgroundColor = [UIColor colorWithRed:1 green:0.55 blue:0.74 alpha:1];
-        [x setTitle:@"Dừng" forState:UIControlStateNormal]; [x setTitleColor:UIColor.whiteColor forState:UIControlStateNormal]; x.titleLabel.font = F(14, UIFontWeightHeavy);
-        NDAdd(x, ^(UIAction *a) { BOOL wasArm = gArm; gBulkCancel = YES; gArm = NO; if (wasArm) SetProg(nil); });
-        [gProg addSubview:x]; [w addSubview:gProg];
-    }
-    [w bringSubviewToFront:gProg]; gProgLbl.text = t;
-    if (gCover) { [w insertSubview:gCover belowSubview:gProg]; gCoverSub.text = t; }
-}
+static void SetProg(NSString *t) { }   // đã bỏ thanh tiến trình
 static UIViewController *FindWiz(void) {
     UIViewController *v = FindVC(NSClassFromString(@"MultiLayerWizEffectVC"), KeyWindow().rootViewController, 0);
     return (v && v.isViewLoaded && v.view.window) ? v : nil;
@@ -3626,13 +3610,11 @@ static void ShowIntro(void) {
 
 static void NDOpenURL(NSString *u) { NSURL *url = [NSURL URLWithString:u]; if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil]; }
 static void ShowKawaiiIntro(void) {
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Đã kích hoạt VideoStarTool"
-        message:@"Coder By Ng Hoang Minh Duong\nTiktok: https://www.tiktok.com/@painuzz?_r=1&_t=ZS-9BpO7jImROC\nBox Zalo: https://zalo.me/g/sezzef7briy3zfnao71z" preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Mở Zalo" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { NDOpenURL(@"https://zalo.me/g/sezzef7briy3zfnao71z"); }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Mở TikTok" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { NDOpenURL(@"https://www.tiktok.com/@painuzz?_r=1&_t=ZS-9BpO7jImROC"); }]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Mở Box Zalo" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { NDOpenURL(@"https://zalo.me/g/sezzef7briy3zfnao71z"); }]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
     NDShowAlert(ac);
-    __weak UIAlertController *wac = ac; After(9, ^{ if (wac.presentingViewController) [wac dismissViewControllerAnimated:YES completion:nil]; });
+    __weak UIAlertController *wac = ac; After(8, ^{ if (wac.presentingViewController) [wac dismissViewControllerAnimated:YES completion:nil]; });
 }
 
 static void ShowUI(void) {
