@@ -2091,6 +2091,7 @@ static void CloseWiz(id wiz, BOOL save, void (^done)(BOOL)) {
     __block CFAbsoluteTime lastTap = 0; static BOOL dumped = NO;
     WaitFor(^BOOL{
         if (FindWiz() == nil) return YES;
+        if (save && lastTap > 0 && CFAbsoluteTimeGetCurrent() - lastTap > 0.5) { Log(@"[bulk] đã bấm Hoàn, không chờ video tạo xong, đi tiếp"); return YES; }
         if (save && CFAbsoluteTimeGetCurrent() - lastTap > 0.3) {
             UIView *pp = FindViewOfClass(KeyWindow(), NSClassFromString(@"PreviewPlayer"), 0);
             if (pp && !dumped) { dumped = YES; NSMutableString *o = [NSMutableString string]; DumpUI(pp.superview ?: pp, 0, o); Log([NSString stringWithFormat:@"[bulk] màn xem trước:\n%@", o]); }
