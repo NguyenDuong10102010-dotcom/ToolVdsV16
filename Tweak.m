@@ -131,6 +131,7 @@ typedef id (*VidFn)(id, SEL, id, unsigned long long, float, BOOL);
 static IMP o_vid; static id gVidAsset; static float gVidVol; static BOOL gVidMulti;
 static id h_vid(id self, SEL _cmd, id asset, unsigned long long num, float vol, BOOL multi);
 typedef void (^FillDone)(NSDictionary *);
+static double StepGap(void) { NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; return [u objectForKey:@"nd.delay"] ? [u doubleForKey:@"nd.delay"] : 0.05; }
 static void FillLayersAsync(id engine, id image, unsigned long long srcNum, long long srcType, BOOL clear, double gap, FillDone fin);
 static void FillVideoAsync(id engine, id asset, unsigned long long srcNum, float vol, BOOL multi, double gap, FillDone fin);
 static void ArmDone(NSDictionary *r);
@@ -363,7 +364,7 @@ static id h_setup(id self, SEL _cmd, id image, unsigned long long num, long long
     if (!gArm || gFilling || ![image isKindOfClass:[UIImage class]]) return ret;
     gFilling = YES; gArm = NO; UIImage *im0 = image;
     // thay từng layer một (có nghỉ giữa các layer) để engine kịp nạp, thay cùng lúc dễ làm hình bị lỗi
-    FillLayersAsync(self, image, num, type, clear, gBulk ? 0.008 : 0.03, ^(NSDictionary *r) {
+    FillLayersAsync(self, image, num, type, clear, StepGap(), ^(NSDictionary *r) {
         gFilling = NO;
         void (^cb)(UIImage *) = gCapCB; gCapCB = nil;
         if (cb) { cb(im0); return; }
@@ -710,7 +711,7 @@ static void NDPace(NSUInteger n, double gap, void (^each)(NSUInteger), void (^fi
     step = ^(NSUInteger i) {
         if (i >= n) { void (^f)(void) = fin; step = nil; f(); return; }
         @try { each(i); } @catch (NSException *e) { Log([NSString stringWithFormat:@"[fill] lỗi: %@", e]); }
-        if (gap <= 0.001) step(i + 1); else After(gap, ^{ if (step) step(i + 1); });
+        if (gap <= 0.001) step(i + 1); else After(gap > 0.02 ? gap * (0.75 + arc4random_uniform(50) / 100.0) : gap, ^{ if (step) step(i + 1); });
     };
     step(0);
 }
@@ -788,7 +789,7 @@ static id h_vid(id self, SEL _cmd, id asset, unsigned long long num, float vol, 
     id ret = ((VidFn)o_vid)(self, _cmd, asset, num, vol, multi);
     if (!gArm || gFilling || !asset) return ret;
     gFilling = YES; gArm = NO; gVidAsset = asset; gVidVol = vol; gVidMulti = multi;
-    FillVideoAsync(self, asset, num, vol, multi, gBulk ? 0.008 : 0.03, ^(NSDictionary *r) {
+    FillVideoAsync(self, asset, num, vol, multi, StepGap(), ^(NSDictionary *r) {
         gFilling = NO;
         Log([NSString stringWithFormat:@"[fill] video từ bảng app: %@", r]);
         void (^cb)(UIImage *) = gCapCB; gCapCB = nil;
@@ -1031,10 +1032,33 @@ static void NDShowAlert(UIAlertController *ac) {
 }
 static void ConfirmPopup(NSString *title, NSString *msg, NSString *okTitle, void (^onOK)(void)) {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:msg preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { gSceneList = nil; }]];
     [ac addAction:[UIAlertAction actionWithTitle:okTitle ?: @"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { if (onOK) After(0.25, onOK); }]];
     NDShowAlert(ac);
 }
+static NSArray *gSceneList;   // các Scene (0-based) người dùng tự đánh dấu; nil = dùng khoảng Đầu/Cuối của app
+static NSArray *ParseScenes(NSString *t) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *tok in [t componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@", ;"]]) {
+        if (!tok.length) continue;
+        NSArray *p = [tok componentsSeparatedByString:@"-"]; NSInteger a = [p[0] integerValue], b = p.count > 1 ? [p[1] integerValue] : a;
+        if (a < 1 || b < a || b - a > 400) continue;
+        for (NSInteger k = a; k <= b && out.count < 400; k++) if (![out containsObject:@(k - 1)]) [out addObject:@(k - 1)];
+    }
+    return out;
+}
+// Hỏi Scene cần nhập (vd 1,3,5-8). Để trống = theo Cài đặt Đầu / Cài đặt Cuối của Video Star
+static void ScenePrompt(NSString *title, NSString *msg, NSString *okTitle, void (^onOK)(void)) {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:[msg stringByAppendingString:@"\n\nĐánh dấu Scene cần nhập, ví dụ: 1, 3, 5-8. Để trống = theo Cài đặt Đầu/Cuối."] preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Scene: 1, 3, 5-8"; tf.keyboardType = UIKeyboardTypeNumbersAndPunctuation; }];
+    __weak UIAlertController *wac = ac;
+    [ac addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:okTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        NSArray *l = ParseScenes(wac.textFields.firstObject.text ?: @""); gSceneList = l.count ? l : nil; onOK();
+    }]];
+    NDShowAlert(ac);
+}
+
 
 static void ChoicePopup(NSString *title, NSString *msg, NSArray *labels, void (^pick)(NSInteger)) {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:msg preferredStyle:UIAlertControllerStyleAlert];
@@ -1349,11 +1373,19 @@ static void NDMascotChoose(void) {
     PHPickerViewController *p = [[pc alloc] initWithConfiguration:cfg]; gMascotPick = [NDMascotPick new]; p.delegate = gMascotPick;
     [TopVC() presentViewController:p animated:YES completion:nil];
 }
+static void NDDelayMenu(void) {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Delay mỗi lần thay" message:@"Thấp = nhanh, cao = chậm như người thao tác" preferredStyle:UIAlertControllerStyleAlert];
+    double cur = StepGap(); double vals[] = {0.01, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0};
+    for (int k = 0; k < 8; k++) { double v = vals[k];
+        [ac addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@%.2f giây", fabs(v - cur) < 0.001 ? @"✓ " : @"", v] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [[NSUserDefaults standardUserDefaults] setDouble:v forKey:@"nd.delay"]; }]]; }
+    [ac addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
+    NDShowAlert(ac);
+}
 static void NDMenuShow(void) {
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:NDNAME message:[NSString stringWithFormat:@"Đã thay %lu layer", (unsigned long)gTotalReplaced] preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:NDNAME message:[NSString stringWithFormat:@"Delay thay: %.2f giây", StepGap()] preferredStyle:UIAlertControllerStyleAlert];
     void (^add)(NSString *, void (^)(void)) = ^(NSString *t, void (^a)(void)) { [ac addAction:[UIAlertAction actionWithTitle:t style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { After(0.25, a); }]]; };
-    add(@"Nhập QR", ^{ BulkBegin(); }); add(@"Thay media", ^{ StartReplace(); }); add(@"Nhập 1 code", ^{ LibSingleOpen(); });
-    add(@"Thư viện", ^{ LibOpenKind(0); }); add(@"Code lẻ", ^{ LibOpenKind(1); }); add(@"Nhật ký", ^{ ShowLogGlass(); });
+    add(@"Nhập QR", ^{ BulkBegin(); }); add(@"Thay media", ^{ StartReplace(); }); add(@"Thư viện", ^{ LibOpenKind(0); });
+    add(@"Chỉnh delay", ^{ NDDelayMenu(); }); add(@"Nhật ký", ^{ ShowLogGlass(); });
     [ac addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
     NDShowAlert(ac);
 }
@@ -1567,6 +1599,7 @@ static void NDFabRefresh(void) {
     [fab addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFab:)]];
     { UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(fabHold:)]; lp.minimumPressDuration = 0.45; [fab addGestureRecognizer:lp]; }
     self.fab = nil;   // không có nút nổi
+    { UILongPressGestureRecognizer *hp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(holdMenu:)]; hp.minimumPressDuration = 3.0; hp.allowableMovement = 30; hp.cancelsTouchesInView = NO; hp.delaysTouchesBegan = NO; hp.delegate = self; [w addGestureRecognizer:hp]; }
 
     UIView *ov = [[NDPass alloc] initWithFrame:w.bounds];
     ov.hidden = YES; ov.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -1764,6 +1797,7 @@ static void NDFabRefresh(void) {
     [UIView animateWithDuration:0.28 animations:^{ self.sheet.alpha = 0; self.sheet.transform = CGAffineTransformMakeScale(0.92, 0.92); } completion:^(BOOL f) { self.sheet.transform = CGAffineTransformIdentity; self.sheet.alpha = 1; self.overlay.hidden = YES; self.fab.hidden = gHideFab || gTempHide; StopParallax(); [w bringSubviewToFront:self.fab]; if (done) done(); }];
 }
 - (void)closeSheet { Tap(); [self closeSheetThen:nil]; }
+- (void)holdMenu:(UILongPressGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) { Tap(); NDMenuShow(); } }
 - (void)fabHold:(UILongPressGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateBegan) return;
     Tap(); if (FindWiz()) StartReplace(); else QuickToast(@"Mở Multi-Layer rồi giữ nút hình mặt cười");
@@ -2219,7 +2253,7 @@ static void SinglePicked(NSArray *imgs) {
 
 @interface NDBulk : NSObject
 @property (nonatomic, strong) NSArray *imgs, *codes;
-@property (nonatomic, strong) id rev;
+@property (nonatomic, strong) id rev; @property (nonatomic, strong) NSArray *scenes;
 @property (nonatomic, assign) long long st, n; @property (nonatomic, assign) BOOL same;
 @property (nonatomic, assign) CFAbsoluteTime t0;
 @property (nonatomic, strong) NSMutableArray *okList, *failList, *mediaOK, *outList, *outCodes;
@@ -2297,7 +2331,7 @@ static void ApplyPins(id eng, NSArray *pins, void (^fin)(void)) {
     Ivar iv = class_getInstanceVariable([eng class], "layers");
     NSArray *layers = iv ? [(NSArray *)object_getIvar(eng, iv) copy] : nil;
     if (!o_setup) { Log(@"[pin] chưa hook setupImage"); fin(); return; }
-    NDPace(pins.count, 0.03, ^(NSUInteger k) {
+    NDPace(pins.count, StepGap(), ^(NSUInteger k) {
         NSDictionary *p = pins[k]; unsigned long long ln = (unsigned long long)MAX(1, [p[@"layer"] intValue]) - 1; int ty = 1; BOOL found = NO;
         for (id L in layers) if (Classify(L) >= 0 && (unsigned long long)Num(L, @"layerNum") == ln) { ty = (int)Num(L, @"layerType"); found = YES; break; }
         if (!found) { Log([NSString stringWithFormat:@"[pin] không có layer %llu", ln + 1]); return; }
@@ -2359,7 +2393,7 @@ static void PostImport(NDBulk *c, long long i, long long scene, id wiz, void (^d
             SetProg([NSString stringWithFormat:@"Phân cảnh %lld: đang thay video vào các layer…", scene + 1]);
             // chờ engine nạp xong các layer của preset rồi mới thay, thay quá sớm làm hình bị lỗi
             After(0.07, ^{
-                FillVideoAsync(eng, gVidAsset, ULLONG_MAX, gVidVol, gVidMulti, 0.008, ^(NSDictionary *r) {
+                FillVideoAsync(eng, gVidAsset, ULLONG_MAX, gVidVol, gVidMulti, StepGap(), ^(NSDictionary *r) {
                     Log([NSString stringWithFormat:@"[bulk] thay video scene %lld: %@", scene + 1, r]);
                     if ([r[@"done"] count]) [c.mediaOK addObject:@(scene + 1)]; else [c.failList addObject:[NSString stringWithFormat:@"Scene %lld: không có layer để thay video", scene + 1]];
                     After(0.05, ^{ done(); });
@@ -2373,7 +2407,7 @@ static void PostImport(NDBulk *c, long long i, long long scene, id wiz, void (^d
         id eng = FindEngine(wiz);
         if (im && eng) {
             SetProg([NSString stringWithFormat:@"Phân cảnh %lld: đang thay ảnh vào các layer…", scene + 1]);
-            FillLayersAsync(eng, im, ULLONG_MAX, 0, NO, 0.008, ^(NSDictionary *r) {
+            FillLayersAsync(eng, im, ULLONG_MAX, 0, NO, StepGap(), ^(NSDictionary *r) {
                 Log([NSString stringWithFormat:@"[bulk] thay ảnh scene %lld: %@", scene + 1, r]);
                 if ([r[@"done"] count]) [c.mediaOK addObject:@(scene + 1)];
                 else [c.failList addObject:[NSString stringWithFormat:@"Scene %lld: không có layer ảnh để thay", scene + 1]];
@@ -2468,7 +2502,7 @@ static void BulkStep(NDBulk *c, long long i) {
       }
       if (avail > 0 && mb < 200) { BulkFinish(c, [NSString stringWithFormat:@"Dừng ở Scene %lld vì bộ nhớ gần cạn (%.0f MB), tránh văng app. Mở lại app rồi chạy tiếp từ Scene này.", i + 1, mb]); return; }
       gMemWait = 0; }
-    long long scene = c.same ? c.st : c.st + i;
+    long long scene = c.same ? c.st : (c.scenes.count ? [c.scenes[(NSUInteger)i] longLongValue] : c.st + i);
     CoverFrac((CGFloat)i / (CGFloat)MAX(c.n, (long long)1));
     SetProg(c.same ? [NSString stringWithFormat:@"Nhiều code · 1 Scene\nCode %lld/%lld → phân cảnh %lld", i + 1, c.n, scene + 1] : [NSString stringWithFormat:@"Nhập QR hàng loạt (%lu ảnh)\nĐang nạp ảnh %lld/%lld → phân cảnh %lld", (unsigned long)c.imgs.count, i + 1, c.n, scene + 1]);
     GoToScene(c.rev, scene, 0, ^(BOOL a) {
@@ -2512,6 +2546,8 @@ static void BulkRun(NSArray *imgs, NSArray *codes, NSArray *media) {
     long long n = MIN((long long)imgs.count, (long long)(ls - st + 1));
     BOOL chain = gChain; gChain = NO;
     if (chain) { st = (unsigned long long)MAX(cur, (long long)0); n = (long long)imgs.count; Log([NSString stringWithFormat:@"[chain] %lld code lần lượt vào Scene %llu", n, st + 1]); }
+    NSArray *sl = (!chain && gSceneList.count) ? gSceneList : nil; gSceneList = nil;
+    if (sl) { n = MIN((long long)imgs.count, (long long)sl.count); st = (unsigned long long)[sl[0] longLongValue]; Log([NSString stringWithFormat:@"[bulk] Scene tự chọn: %@", [sl componentsJoinedByString:@","]]); }
     Log([NSString stringWithFormat:@"[bulk] range=%llu..%llu ảnh=%lu => %lld scene", st, ls, (unsigned long)imgs.count, n]);
     Ivar mp = class_getInstanceVariable([rev class], "mergePanel");
     id panel = mp ? object_getIvar(rev, mp) : nil;
@@ -2520,7 +2556,7 @@ static void BulkRun(NSArray *imgs, NSArray *codes, NSArray *media) {
     CoverShow(YES); CoverFrac(0); if (kFastNoAnim) [UIView setAnimationsEnabled:NO];
     NDBulk *c = [NDBulk new];
     c.appPick = gAppPick && !media.count; gAppPick = NO;
-    c.same = chain; c.imgs = imgs; c.codes = codes; c.rev = rev; c.st = (long long)st; c.n = n; c.t0 = CFAbsoluteTimeGetCurrent();
+    c.same = chain; c.imgs = imgs; c.codes = codes; c.rev = rev; c.st = (long long)st; c.scenes = sl; c.n = n; c.t0 = CFAbsoluteTimeGetCurrent();
     c.okList = [NSMutableArray array]; c.failList = [NSMutableArray array]; c.mediaOK = [NSMutableArray array]; c.outList = [NSMutableArray array]; c.outCodes = [NSMutableArray array];
     { NSMutableArray *um = [NSMutableArray array]; for (NSData *d in media) { UIImage *u = NormImage(d, 2160); if (u) [um addObject:u]; } c.media = um; }
     BulkStep(c, 0);
@@ -2658,8 +2694,8 @@ static void LibUse(NSDictionary *set) {
     }
     gPinMap = pm.count ? pm : nil;
     Log([NSString stringWithFormat:@"[lib] dùng bộ '%@' (%lu code, %lu ảnh overlay)", set[@"name"], (unsigned long)codes.count, (unsigned long)np]);
-    ConfirmPopup([NSString stringWithFormat:@"Bộ \"%@\"", set[@"name"]],
-                 [NSString stringWithFormat:@"%lu code%@. Vào màn Hợp nhất, bấm Cài đặt Đầu và Cài đặt Cuối để chọn khoảng Scene rồi bấm Bắt đầu.", (unsigned long)codes.count, np ? [NSString stringWithFormat:@", %lu ảnh overlay sẽ tự điền", (unsigned long)np] : @""],
+    ScenePrompt([NSString stringWithFormat:@"Bộ \"%@\"", set[@"name"]],
+                 [NSString stringWithFormat:@"%lu code%@.", (unsigned long)codes.count, np ? [NSString stringWithFormat:@", %lu ảnh overlay sẽ tự điền", (unsigned long)np] : @""],
                  @"Bắt đầu", ^{ MediaAsk(imgs, codes); });
 }
 // Tách phông xanh lá (green screen): pixel xanh -> trong suốt, viền mềm, bỏ ánh xanh còn lại
@@ -2970,13 +3006,13 @@ static void LibSingleOpen(void) {
     BgAlert(@"Nhập 1 code", @"Chọn bộ code trong thư viện", labels, styles, ^(NSInteger k) { if (k >= 0 && k < (NSInteger)sets.count) After(0.2, ^{ LibSingleSet((NSMutableDictionary *)sets[k]); }); });
 }
 static void BulkBegin(void) {
-    gPinMap = nil;
+    gPinMap = nil; gSceneList = nil;
     ChoicePopup(@"Nhập QR", @"Chọn cách nhập:",
                 @[@"Nhiều ảnh QR", @"1 code nhiều lần", @"Thư viện code"], ^(NSInteger k) {
         if (k == 1) { RepeatBegin(); return; }
         if (k == 2) { LibOpen(); return; }
-        ConfirmPopup(@"Chọn phân cảnh",
-                     @"Vào màn Hợp nhất của Video Star, bấm Cài đặt Đầu và Cài đặt Cuối để chọn khoảng Scene, rồi bấm Bắt đầu để chọn ảnh QR.",
+        ScenePrompt(@"Chọn phân cảnh",
+                     @"Bấm Bắt đầu để chọn ảnh QR.",
                      @"Bắt đầu", ^{
             PresentPicker(30, 0, YES);
         });
@@ -3020,7 +3056,7 @@ static void ReplacePicked(NSArray *imgs) {
     if (!im) { [ui popupIcon:@"exclamationmark" title:@"Không đọc được ảnh" big:nil caption:nil lines:@[@"Hãy chọn ảnh khác."]]; return; }
     id eng = FindEngine(wiz);
     if (!eng || !o_setup) { [ui popupIcon:@"exclamationmark" title:@"Chưa thay được" big:nil caption:nil lines:@[@"Không tìm thấy engine Multi-Layer của app (phiên bản khác?). Mở Thông tin → Nhật ký."]]; return; }
-    FillLayersAsync(eng, im, ULLONG_MAX, 0, NO, 0.03, ^(NSDictionary *r) {
+    FillLayersAsync(eng, im, ULLONG_MAX, 0, NO, StepGap(), ^(NSDictionary *r) {
         Log([NSString stringWithFormat:@"[replace] %@", r]);
         ArmDone(r);
     });
