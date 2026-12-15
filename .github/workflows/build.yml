@@ -7,16 +7,22 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+      - name: Cài công cụ (không dùng brew)
+        run: |
+          curl -fsSL https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64 -o /tmp/ldid
+          chmod +x /tmp/ldid && sudo mkdir -p /usr/local/bin && sudo mv /tmp/ldid /usr/local/bin/ldid
+          curl -fsSL https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz | tar xz -C /tmp
+          cd /tmp/make-4.4.1 && ./configure --prefix=$HOME/gmake >/dev/null && make -j4 >/dev/null && make install >/dev/null
+          echo "$HOME/gmake/bin" >> $GITHUB_PATH
       - name: Cài Theos
         run: |
-          brew install ldid make
           git clone --recursive --depth 1 https://github.com/theos/theos.git $HOME/theos
           git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
           mkdir -p $HOME/theos/sdks && cp -R /tmp/sdks/iPhoneOS16.5.sdk $HOME/theos/sdks/
       - name: Build
         run: |
           export THEOS=$HOME/theos
-          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          make --version | head -1
           make package FINALPACKAGE=1 2>&1 | tee build.log
       - name: Gom file
         if: always()
