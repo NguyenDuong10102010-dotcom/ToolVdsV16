@@ -264,6 +264,17 @@ static NSString *ReadCode(NSData *img) {
         CIDetector *d = ci ? [CIDetector detectorOfType:CIDetectorTypeQRCode context:nil options:@{CIDetectorAccuracy: CIDetectorAccuracyHigh}] : nil;
         for (CIFeature *f in [d featuresInImage:ci]) if ([f isKindOfClass:[CIQRCodeFeature class]]) { code = ((CIQRCodeFeature *)f).messageString; break; }
     }
+    if (!code.length) {   // dự phòng: Vision đọc được cả QR mờ / nghiêng mà CIDetector bỏ sót
+        static dispatch_once_t vo; dispatch_once(&vo, ^{ [[NSBundle bundleWithPath:@"/System/Library/Frameworks/Vision.framework"] load]; });
+        Class hc = NSClassFromString(@"VNImageRequestHandler"), rc = NSClassFromString(@"VNDetectBarcodesRequest");
+        if (hc && rc && img.length) {
+            @try {
+                id req = [[rc alloc] init]; id h = [[hc alloc] initWithData:img options:@{}]; NSError *er = nil;
+                ((BOOL (*)(id, SEL, NSArray *, NSError **))objc_msgSend)(h, NSSelectorFromString(@"performRequests:error:"), @[req], &er);
+                for (id o in (NSArray *)[req valueForKey:@"results"]) { NSString *p = [o valueForKey:@"payloadStringValue"]; if (p.length) { code = p; break; } }
+            } @catch (NSException *e) {}
+        }
+    }
     return code.length ? code : nil;
 }
 
@@ -1030,13 +1041,13 @@ static void NDShowAlert(UIAlertController *ac) {
     ac.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     NDShowAlertTry(ac, 0);
 }
+static NSArray *gSceneList;   // các Scene (0-based) người dùng tự đánh dấu; nil = dùng khoảng Đầu/Cuối của app
 static void ConfirmPopup(NSString *title, NSString *msg, NSString *okTitle, void (^onOK)(void)) {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:msg preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { gSceneList = nil; }]];
     [ac addAction:[UIAlertAction actionWithTitle:okTitle ?: @"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { if (onOK) After(0.25, onOK); }]];
     NDShowAlert(ac);
 }
-static NSArray *gSceneList;   // các Scene (0-based) người dùng tự đánh dấu; nil = dùng khoảng Đầu/Cuối của app
 static NSArray *ParseScenes(NSString *t) {
     NSMutableArray *out = [NSMutableArray array];
     for (NSString *tok in [t componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@", ;"]]) {
