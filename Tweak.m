@@ -1044,6 +1044,7 @@ static void NDShowAlert(UIAlertController *ac) {
 }
 static NSArray *gSceneList;   // các Scene (0-based) người dùng tự đánh dấu; nil = dùng khoảng Đầu/Cuối của app
 static void ConfirmPopup(NSString *title, NSString *msg, NSString *okTitle, void (^onOK)(void)) {
+    if (![title hasPrefix:@"Xóa"]) { if (onOK) After(0.05, onOK); return; }   // không hỏi xác nhận, chỉ hỏi khi xóa dữ liệu
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:msg preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { gSceneList = nil; }]];
     [ac addAction:[UIAlertAction actionWithTitle:okTitle ?: @"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { if (onOK) After(0.25, onOK); }]];
@@ -1061,6 +1062,7 @@ static NSArray *ParseScenes(NSString *t) {
 }
 // Hỏi Scene cần nhập (vd 1,3,5-8). Để trống = theo Cài đặt Đầu / Cài đặt Cuối của Video Star
 static void ScenePrompt(NSString *title, NSString *msg, NSString *okTitle, void (^onOK)(void)) {
+    gSceneList = nil; if (onOK) After(0.05, onOK); return;   // bỏ hộp hỏi Scene, theo Cài đặt Đầu/Cuối
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:[msg stringByAppendingString:@"\n\nĐánh dấu Scene cần nhập, ví dụ: 1, 3, 5-8. Để trống = theo Cài đặt Đầu/Cuối."] preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Scene: 1, 3, 5-8"; tf.keyboardType = UIKeyboardTypeNumbersAndPunctuation; }];
     __weak UIAlertController *wac = ac;
@@ -1388,7 +1390,10 @@ static void NDMascotChoose(void) {
 #pragma mark - Menu hologram giữa màn hình (nền kính vỡ xanh, nút tròn có ngôi sao VDS)
 static UIColor *HA1(void) { return [UIColor colorWithWhite:1 alpha:0.92]; }
 static UIColor *HA2(void) { return [UIColor colorWithWhite:0.7 alpha:1]; }
-static UIFont *HF(CGFloat s, UIFontWeight w) { return [UIFont systemFontOfSize:s weight:w]; }
+static UIFont *HF(CGFloat s, UIFontWeight w) {
+    UIFont *b = [UIFont systemFontOfSize:s weight:w]; UIFontDescriptor *d = [b.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
+    return d ? [UIFont fontWithDescriptor:d size:s] : b;
+}
 static UILabel *HLbl(NSString *t, UIFont *f, UIColor *c, CGFloat kern, NSTextAlignment al, CGRect r) {
     UILabel *l = [[UILabel alloc] initWithFrame:r]; l.textAlignment = al;
     l.attributedText = [[NSAttributedString alloc] initWithString:t ?: @"" attributes:@{NSFontAttributeName: f, NSForegroundColorAttributeName: c, NSKernAttributeName: @(kern)}]; return l;
@@ -1565,6 +1570,18 @@ static void NDMenuShow(void) {
             NDT(@"books.vertical", @"Thư viện", @"Các bộ code đã lưu", ^{ LibOpenKind(0); }),
             NDT(@"timer", @"Delay", @"Tốc độ thao tác", ^{ NDDelayMenu(); }),
             NDT(@"cube", @"Lớp 3D", [[NSUserDefaults standardUserDefaults] boolForKey:@"nd.skip3d"] ? @"Đang: tự bỏ qua, không hỏi" : @"Đang: dừng hỏi khi gặp 3D", ^{ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; [u setBool:![u boolForKey:@"nd.skip3d"] forKey:@"nd.skip3d"]; After(0.3, ^{ NDMenuShow(); }); }),
+            NDT(@"list.number", @"Khoảng code", ({ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; NSInteger lo = [u integerForKey:@"nd.rangeFrom"], hi = [u integerForKey:@"nd.rangeTo"]; (lo > 0 || hi > 0) ? [NSString stringWithFormat:@"Đang: chỉ nhập code %ld đến %@", (long)MAX(lo, 1), hi > 0 ? [NSString stringWithFormat:@"%ld", (long)hi] : @"cuối"] : @"Đang: nhập tất cả"; }), ^{
+                UITextField *f1 = [UITextField new], *f2 = [UITextField new]; NSUserDefaults *u = [NSUserDefaults standardUserDefaults];
+                f1.placeholder = @"Từ code số (để trống = đầu)"; f2.placeholder = @"Đến code số (để trống = cuối)";
+                for (UITextField *f in @[f1, f2]) { f.keyboardType = UIKeyboardTypeNumberPad; f.translatesAutoresizingMaskIntoConstraints = YES; }
+                if ([u integerForKey:@"nd.rangeFrom"] > 0) f1.text = [NSString stringWithFormat:@"%ld", (long)[u integerForKey:@"nd.rangeFrom"]];
+                if ([u integerForKey:@"nd.rangeTo"] > 0) f2.text = [NSString stringWithFormat:@"%ld", (long)[u integerForKey:@"nd.rangeTo"]];
+                NDPanelOpen(@"Khoảng code", @"CHỈ NHẬP MỘT ĐOẠN TRONG DANH SÁCH ẢNH QR", ^NSArray *{
+                    return @[@{@"items": @[@{@"k": @"field", @"v": f1}, @{@"k": @"field", @"v": f2},
+                        NDR(@"Lưu", 2, NO, NO, ^{ [u setInteger:MAX(0, f1.text.integerValue) forKey:@"nd.rangeFrom"]; [u setInteger:MAX(0, f2.text.integerValue) forKey:@"nd.rangeTo"]; }),
+                        NDR(@"Nhập tất cả", 3, NO, NO, ^{ [u setInteger:0 forKey:@"nd.rangeFrom"]; [u setInteger:0 forKey:@"nd.rangeTo"]; })]}];
+                });
+            }),
             NDT(@"trash", @"Xóa bộ nhớ đệm", @"Xóa preset đã lưu, tải lại khi nhập", ^{
                 NSFileManager *fm = [NSFileManager defaultManager]; NSString *dir = ImgDir(); NSUInteger n = 0;
                 for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) if ([f hasSuffix:@".preset"]) { [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil]; n++; }
@@ -1738,7 +1755,31 @@ static UIBezierPath *NDHeartPath(CGFloat w, CGFloat h) {
     [p closePath]; return p;
 }
 static UIView *HoloStar(CGFloat S, BOOL glass);
-static UIView *VoltFabFace(CGFloat S) { return HoloStar(S, YES); }
+static UIView *BowIcon(CGFloat S) {
+    UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, S, S)]; v.userInteractionEnabled = NO;
+    v.backgroundColor = UIColor.clearColor;   // chỉ có cái nơ, không nền tròn
+    v.layer.shadowColor = UIColor.whiteColor.CGColor; v.layer.shadowOpacity = 0.35; v.layer.shadowRadius = 5; v.layer.shadowOffset = CGSizeZero;
+    CGPoint c = CGPointMake(S / 2, S / 2 - S * 0.04);
+    UIBezierPath *p = [UIBezierPath bezierPath];
+    for (int sd = -1; sd <= 1; sd += 2) {
+        CGFloat q = sd; (void)q;
+        [p moveToPoint:c];
+        [p addCurveToPoint:CGPointMake(c.x + q * S * 0.30, c.y - S * 0.17) controlPoint1:CGPointMake(c.x + q * S * 0.08, c.y - S * 0.12) controlPoint2:CGPointMake(c.x + q * S * 0.22, c.y - S * 0.21)];
+        [p addQuadCurveToPoint:CGPointMake(c.x + q * S * 0.30, c.y + S * 0.17) controlPoint:CGPointMake(c.x + q * S * 0.37, c.y)];
+        [p addCurveToPoint:c controlPoint1:CGPointMake(c.x + q * S * 0.22, c.y + S * 0.21) controlPoint2:CGPointMake(c.x + q * S * 0.08, c.y + S * 0.12)];
+        [p closePath];
+        UIBezierPath *t = [UIBezierPath bezierPath];
+        [t moveToPoint:CGPointMake(c.x + q * S * 0.02, c.y + S * 0.04)];
+        [t addLineToPoint:CGPointMake(c.x + q * S * 0.17, c.y + S * 0.31)];
+        [t addLineToPoint:CGPointMake(c.x + q * S * 0.07, c.y + S * 0.29)];
+        [t addLineToPoint:CGPointMake(c.x + q * S * 0.00, c.y + S * 0.12)]; [t closePath];
+        [p appendPath:t];
+    }
+    [p appendPath:[UIBezierPath bezierPathWithRoundedRect:CGRectMake(c.x - S * 0.065, c.y - S * 0.08, S * 0.13, S * 0.16) cornerRadius:S * 0.05]];
+    CAShapeLayer *bw = [CAShapeLayer layer]; bw.frame = v.bounds; bw.path = p.CGPath; bw.fillColor = [UIColor colorWithWhite:0.05 alpha:1].CGColor; bw.strokeColor = [UIColor colorWithWhite:1 alpha:0.75].CGColor; bw.lineWidth = 0.9; bw.lineJoin = kCALineJoinRound; [v.layer addSublayer:bw];
+    return v;
+}
+static UIView *VoltFabFace(CGFloat S) { return BowIcon(S); }
 static UIView *VoltFabInner(CGFloat S) {
     return VoltFabFace(S);
     UIImage *cu = nil;
@@ -1793,7 +1834,7 @@ static void NDFabRefresh(void) {
     self.W = w.bounds.size.width;
     self.H = 446;
 
-    UIView *fab = VoltFab(46); { CGFloat fx = 16 + 23, fy = w.bounds.size.height - 150 + 23; NSUserDefaults *ud = [NSUserDefaults standardUserDefaults]; if ([ud objectForKey:@"ngduong.fabx"]) { fx = [ud doubleForKey:@"ngduong.fabx"]; fy = [ud doubleForKey:@"ngduong.faby"]; } fx = MAX(32, MIN(w.bounds.size.width - 32, fx)); fy = MAX(50, MIN(w.bounds.size.height - 50, fy)); fab.center = CGPointMake(fx, fy); }
+    UIView *fab = VoltFab(56); { CGFloat fx = 16 + 23, fy = w.bounds.size.height - 150 + 23; NSUserDefaults *ud = [NSUserDefaults standardUserDefaults]; if ([ud objectForKey:@"ngduong.fabx"]) { fx = [ud doubleForKey:@"ngduong.fabx"]; fy = [ud doubleForKey:@"ngduong.faby"]; } fx = MAX(32, MIN(w.bounds.size.width - 32, fx)); fy = MAX(50, MIN(w.bounds.size.height - 50, fy)); fab.center = CGPointMake(fx, fy); }
     fab.layer.shadowColor = UIColor.blackColor.CGColor; fab.layer.shadowRadius = 10; fab.layer.shadowOpacity = 0.25; fab.layer.shadowOffset = CGSizeMake(0, 4);
     [fab addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openSheet)]];
     [fab addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFab:)]];
@@ -2789,6 +2830,13 @@ static void BulkPrepare(NSArray *imgs) {
         if ([seen containsObject:code]) { dup++; continue; }
         [seen addObject:code]; [keepImgs addObject:d]; [keepCodes addObject:code];
     }
+    { NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; NSInteger lo = [u integerForKey:@"nd.rangeFrom"], hi = [u integerForKey:@"nd.rangeTo"];
+      if (lo > 0 || hi > 0) {
+        NSInteger a = MAX(lo, 1), b = hi > 0 ? hi : (NSInteger)keepImgs.count; NSMutableArray *ki = [NSMutableArray array], *kc = [NSMutableArray array];
+        for (NSInteger q = a; q <= b && q <= (NSInteger)keepImgs.count; q++) { [ki addObject:keepImgs[q - 1]]; [kc addObject:keepCodes[q - 1]]; }
+        Log([NSString stringWithFormat:@"[bulk] giới hạn khoảng code %ld-%ld: giữ %lu/%lu", (long)a, (long)b, (unsigned long)ki.count, (unsigned long)keepImgs.count]);
+        keepImgs = ki; keepCodes = kc;
+      } }
     Log([NSString stringWithFormat:@"[bulk] đọc code: mới=%lu đã nhập=%lu trùng=%lu lỗi=%lu", (unsigned long)keepImgs.count, (unsigned long)used, (unsigned long)dup, (unsigned long)bad]);
     NSString *sum = [NSString stringWithFormat:@"Đọc %lu ảnh: %lu code mới · %lu đã nhập trước đó · %lu trùng trong lượt này · %lu không đọc được.", (unsigned long)imgs.count, (unsigned long)keepImgs.count, (unsigned long)used, (unsigned long)dup, (unsigned long)bad];
     if (!keepImgs.count) { [ui popupIcon:@"exclamationmark" title:@"Không có code mới" big:nil caption:nil lines:@[sum, @"Hãy chọn ảnh QR khác."]]; return; }
@@ -3215,16 +3263,7 @@ static void LibSingleOpen(void) {
 }
 static void BulkBegin(void) {
     gPinMap = nil; gSceneList = nil;
-    ChoicePopup(@"Nhập QR", @"Chọn cách nhập:",
-                @[@"Nhiều ảnh QR", @"1 code nhiều lần", @"Thư viện code"], ^(NSInteger k) {
-        if (k == 1) { RepeatBegin(); return; }
-        if (k == 2) { LibOpen(); return; }
-        ScenePrompt(@"Chọn phân cảnh",
-                     @"Bấm Bắt đầu để chọn ảnh QR.",
-                     @"Bắt đầu", ^{
-            PresentPicker(30, 0, YES);
-        });
-    });
+    PresentPicker(30, 0, YES);   // vào thẳng bộ chọn ảnh QR
 }
 static void ScanBegin(void) { PresentPicker(50, 1, NO); }
 static void ScanHistory(NSArray *imgs) {
