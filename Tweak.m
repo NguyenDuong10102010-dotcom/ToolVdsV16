@@ -1487,20 +1487,15 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
         for (NSDictionary *it in sec[@"items"]) {
             NSString *k = it[@"k"]; NSInteger idx = (NSInteger)gPanelItems.count;
             if ([k isEqualToString:@"tile"]) {   // hàng tính năng: huy hiệu tròn + tên + mô tả
-                CGFloat RH = 66; NSString *desc = it[@"d"];
+                CGFloat RH = 64; NSString *desc = it[@"d"];
                 UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(IN, y, CW, RH); b.tag = 0x6000 + idx; [gPanelItems addObject:it];
-                b.layer.cornerRadius = 22; b.layer.borderWidth = 1; b.layer.borderColor = [a1 colorWithAlphaComponent:0.38].CGColor; b.clipsToBounds = NO;
-                CAGradientLayer *bg = [CAGradientLayer layer]; bg.frame = b.bounds; bg.cornerRadius = 22; bg.colors = @[(id)[UIColor colorWithRed:0.30 green:0.80 blue:1 alpha:0.20].CGColor, (id)[UIColor colorWithRed:0.20 green:0.35 blue:1 alpha:0.06].CGColor]; bg.startPoint = CGPointMake(0, 0); bg.endPoint = CGPointMake(1, 1); [b.layer addSublayer:bg];
-                UIView *badge = [[UIView alloc] initWithFrame:CGRectMake(12, (RH - 44) / 2, 44, 44)]; badge.layer.cornerRadius = 22; badge.userInteractionEnabled = NO;
-                CAGradientLayer *bgl = [CAGradientLayer layer]; bgl.frame = badge.bounds; bgl.cornerRadius = 22; bgl.colors = @[(id)a1.CGColor, (id)a2.CGColor]; bgl.startPoint = CGPointMake(0, 0); bgl.endPoint = CGPointMake(1, 1); [badge.layer addSublayer:bgl];
-                badge.layer.shadowColor = a1.CGColor; badge.layer.shadowOpacity = 0.6; badge.layer.shadowRadius = 8; badge.layer.shadowOffset = CGSizeZero;
-                UIImageSymbolConfiguration *sc = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightBold];
-                UIImageView *ic = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:it[@"i"] withConfiguration:sc]]; ic.tintColor = UIColor.whiteColor; ic.contentMode = UIViewContentModeCenter; ic.frame = badge.bounds; [badge addSubview:ic]; [b addSubview:badge];
-                CGFloat tx = 70, tw = CW - tx - 36;
-                UILabel *tl = HLbl(it[@"t"], HF(17, UIFontWeightBold), wh, 0.2, NSTextAlignmentLeft, CGRectMake(tx, desc.length ? 12 : 0, tw, desc.length ? 22 : RH)); tl.userInteractionEnabled = NO; tl.adjustsFontSizeToFitWidth = YES; tl.minimumScaleFactor = 0.75; [b addSubview:tl];
-                if (desc.length) { UILabel *dl = HLbl(desc, HF(12.5, UIFontWeightMedium), [UIColor colorWithWhite:1 alpha:0.58], 0.1, NSTextAlignmentLeft, CGRectMake(tx, 35, tw, 18)); dl.userInteractionEnabled = NO; [b addSubview:dl]; }
-                UIImageSymbolConfiguration *cc = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold];
-                UIImageView *cv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right" withConfiguration:cc]]; cv.tintColor = [a1 colorWithAlphaComponent:0.8]; cv.contentMode = UIViewContentModeCenter; cv.frame = CGRectMake(CW - 34, 0, 22, RH); [b addSubview:cv];
+                b.layer.cornerRadius = 32; b.layer.borderWidth = idx == 0 ? 0 : 1; b.layer.borderColor = [wh colorWithAlphaComponent:0.22].CGColor; b.clipsToBounds = NO; if (idx == 0) { b.layer.shadowColor = a1.CGColor; b.layer.shadowOpacity = 0.55; b.layer.shadowRadius = 12; b.layer.shadowOffset = CGSizeMake(0, 2); }
+                CAGradientLayer *bg = [CAGradientLayer layer]; bg.frame = b.bounds; bg.cornerRadius = 32; bg.colors = idx == 0 ? @[(id)a2.CGColor, (id)a1.CGColor] : @[(id)[UIColor colorWithWhite:0 alpha:0.55].CGColor, (id)[UIColor colorWithWhite:0 alpha:0.55].CGColor]; bg.startPoint = CGPointMake(0, 0.5); bg.endPoint = CGPointMake(1, 0.5); [b.layer addSublayer:bg];
+                
+                CGFloat tx = 14, tw = CW - 28;
+                UILabel *tl = HLbl(it[@"t"], HF(18, UIFontWeightHeavy), wh, 1.0, NSTextAlignmentCenter, CGRectMake(tx, desc.length ? 11 : 0, tw, desc.length ? 24 : RH)); tl.userInteractionEnabled = NO; tl.adjustsFontSizeToFitWidth = YES; tl.minimumScaleFactor = 0.75; [b addSubview:tl];
+                if (desc.length) { UILabel *dl = HLbl(desc, HF(12, UIFontWeightMedium), [UIColor colorWithWhite:1 alpha:idx == 0 ? 0.85 : 0.55], 0.2, NSTextAlignmentCenter, CGRectMake(tx, 36, tw, 17)); dl.userInteractionEnabled = NO; [b addSubview:dl]; }
+                
                 [b addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [ct addSubview:b]; y += RH + 10;
             } else if ([k isEqualToString:@"text"]) {
                 UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(IN + 2, y, CW - 4, 10)]; l.numberOfLines = 0; l.textAlignment = NSTextAlignmentCenter;
@@ -1530,7 +1525,7 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
         y += 4;
     }
     CGFloat contentH = y + 8; ct.frame = CGRectMake(0, 0, PW, contentH);
-    CGFloat maxCH = H0 - safeT - safeB - HH - 40; CGFloat CHs = MIN(contentH, maxCH), CH = HH + CHs + 10;
+    CGFloat maxCH = H0 - safeT - safeB - HH - 70; CGFloat CHs = MIN(contentH, maxCH), CH = HH + CHs + 36;
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake(PX, (H0 - CH) / 2 - 8, PW, CH)]; card.tag = 0x4E52; card.layer.cornerRadius = 32;
     card.layer.borderWidth = 1.2; card.layer.borderColor = [a1 colorWithAlphaComponent:0.5].CGColor;
     card.layer.shadowColor = a1.CGColor; card.layer.shadowOpacity = 0.5; card.layer.shadowRadius = 26; card.layer.shadowOffset = CGSizeZero;
@@ -1545,6 +1540,7 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     tg.mask = tm.layer; [tw.layer addSublayer:tg]; tw.layer.shadowColor = a1.CGColor; tw.layer.shadowOpacity = 0.8; tw.layer.shadowRadius = 8; tw.layer.shadowOffset = CGSizeZero; [cl addSubview:tw];
     if (gPanelSub.length) { UILabel *su = HLbl(gPanelSub, HF(12.5, UIFontWeightSemibold), [a1 colorWithAlphaComponent:0.9], 0.8, NSTextAlignmentCenter, CGRectMake(18, 128, PW - 36, 18)); [cl addSubview:su]; }
     CAGradientLayer *ln = [CAGradientLayer layer]; ln.frame = CGRectMake(28, HH - 10, PW - 56, 1); ln.colors = @[(id)[UIColor clearColor].CGColor, (id)[a1 colorWithAlphaComponent:0.7].CGColor, (id)[UIColor clearColor].CGColor]; ln.startPoint = CGPointMake(0, 0.5); ln.endPoint = CGPointMake(1, 0.5); [cl.layer addSublayer:ln];
+    [cl addSubview:HLbl(@"CRE · ZYPAIN", HF(11.5, UIFontWeightBold), [a1 colorWithAlphaComponent:0.8], 2.0, NSTextAlignmentCenter, CGRectMake(0, CH - 28, PW, 16))];
     UIButton *xb = [UIButton buttonWithType:UIButtonTypeCustom]; xb.frame = CGRectMake(PW - 14 - 32, 14, 32, 32); xb.layer.cornerRadius = 16; xb.backgroundColor = [UIColor colorWithWhite:1 alpha:0.10]; xb.layer.borderWidth = 1; xb.layer.borderColor = [a1 colorWithAlphaComponent:0.4].CGColor;
     UIImageSymbolConfiguration *xc = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBold]; [xb setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:xc] forState:UIControlStateNormal]; xb.tintColor = [UIColor colorWithWhite:1 alpha:0.85];
     [xb addTarget:[NDPanelH class] action:@selector(dim:) forControlEvents:UIControlEventTouchUpInside]; [cl addSubview:xb];
@@ -1606,11 +1602,14 @@ static void NDDelayMenu(void) {
 static void NDMenuShow(void) {
     if (gPanel) { NDPanelClose(nil); return; }
     NDPanelOpen(NDNAME, @"GIỮ 3 GIÂY Ở CHỖ TRỐNG ĐỂ MỞ LẠI", ^NSArray *{
-        return @[@{@"items": @[
+        NSMutableArray *top = [NSMutableArray array];
+        if (gBulk) [top addObject:NDR(@"■  Dừng nhập", 1, NO, NO, ^{ gBulkCancel = YES; Log(@"[bulk] người dùng bấm Dừng"); })];
+        return @[@{@"items": top}, @{@"items": @[
             NDT(@"qrcode", @"Nhập QR", @"Nhập hàng loạt từ ảnh QR", ^{ BulkBegin(); }),
             NDT(@"photo.on.rectangle", @"Thay media", @"Thay ảnh hoặc video vào layer", ^{ StartReplace(); }),
             NDT(@"books.vertical", @"Thư viện", @"Các bộ code đã lưu", ^{ LibOpenKind(0); }),
             NDT(@"timer", @"Delay", @"Tốc độ thao tác", ^{ NDDelayMenu(); }),
+            NDT(@"cube", @"Lớp 3D", [[NSUserDefaults standardUserDefaults] boolForKey:@"nd.skip3d"] ? @"Đang: tự bỏ qua, không hỏi" : @"Đang: dừng hỏi khi gặp 3D", ^{ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; [u setBool:![u boolForKey:@"nd.skip3d"] forKey:@"nd.skip3d"]; After(0.3, ^{ NDMenuShow(); }); }),
             NDT(@"doc.text", @"Nhật ký", @"Xem lỗi khi cần", ^{ ShowLogGlass(); })]}];
     });
 }
@@ -2527,7 +2526,15 @@ static void AutoPopup(void) {
     UIWindow *w = KeyWindow(); if (!w) return;
     LogNotices(w, 0, seen);
     if (CFAbsoluteTimeGetCurrent() - last < 0.5) return;
-    for (NSString *k in @[@"đã hiểu", @"hiểu rồi", @"bỏ qua", @"không, cảm ơn", @"không cảm ơn", @"để sau", @"đóng", @"ok", @"got it", @"no thanks", @"maybe later", @"later", @"dismiss", @"close"]) {
+    // cửa sổ xem trước (MLLPreview) hiện ra giữa chừng: tự bấm Hoàn thành / Xong
+    UIViewController *top = TopVC();
+    if (top && [NSStringFromClass([top class]) containsString:@"Preview"]) {
+        for (NSString *k in @[@"hoàn thành", @"xong", @"done", @"finish"]) {
+            UIButton *pb = FindBtn(top.view, k, YES, 0);
+            if (pb && !InOurUI(pb)) { last = CFAbsoluteTimeGetCurrent(); Log(@"[bulk] cửa sổ xem trước: tự bấm Hoàn thành"); [pb sendActionsForControlEvents:UIControlEventTouchUpInside]; return; }
+        }
+    }
+    for (NSString *k in @[@"đã hiểu", @"hiểu rồi", @"tiếp tục", @"continue", @"đồng ý", @"bỏ qua", @"không, cảm ơn", @"không cảm ơn", @"để sau", @"đóng", @"ok", @"got it", @"no thanks", @"maybe later", @"later", @"dismiss", @"close"]) {
         UIButton *b = FindBtn(w, k, YES, 0);
         if (b && !InOurUI(b)) { last = CFAbsoluteTimeGetCurrent(); Log([NSString stringWithFormat:@"[bulk] tự bấm \"%@\" trên popup", k]); [b sendActionsForControlEvents:UIControlEventTouchUpInside]; return; }
     }
@@ -2745,7 +2752,7 @@ static void BulkStep(NDBulk *c, long long i) {
                         BulkStep(c, i + 1);
                     });
                 };
-                if (ok) { [c.okList addObject:@(scene + 1)]; NDDetectNote(wiz, scene + 1); PostImport(c, i, scene, wiz, ^{ NSArray *l3 = ND3DLayers(wiz); if (l3.count && !gBulkCancel) NDPause3D(l3, scene, wiz, finishScene); else finishScene(); }); }
+                if (ok) { [c.okList addObject:@(scene + 1)]; NDDetectNote(wiz, scene + 1); PostImport(c, i, scene, wiz, ^{ NSArray *l3 = ND3DLayers(wiz); if (l3.count && !gBulkCancel && ![[NSUserDefaults standardUserDefaults] boolForKey:@"nd.skip3d"]) NDPause3D(l3, scene, wiz, finishScene); else finishScene(); }); }
                 else {
                     [c.failList addObject:[NSString stringWithFormat:@"Scene %lld: %@", scene + 1, why]];
                     Log([NSString stringWithFormat:@"[bulk] scene %lld lỗi: %@", scene + 1, why]);
