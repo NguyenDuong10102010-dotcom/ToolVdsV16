@@ -1610,6 +1610,31 @@ static void NDMenuShow(void) {
             NDT(@"books.vertical", @"Thư viện", @"Các bộ code đã lưu", ^{ LibOpenKind(0); }),
             NDT(@"timer", @"Delay", @"Tốc độ thao tác", ^{ NDDelayMenu(); }),
             NDT(@"cube", @"Lớp 3D", [[NSUserDefaults standardUserDefaults] boolForKey:@"nd.skip3d"] ? @"Đang: tự bỏ qua, không hỏi" : @"Đang: dừng hỏi khi gặp 3D", ^{ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; [u setBool:![u boolForKey:@"nd.skip3d"] forKey:@"nd.skip3d"]; After(0.3, ^{ NDMenuShow(); }); }),
+            NDT(@"trash", @"Xóa bộ nhớ đệm", @"Xóa preset đã lưu, tải lại khi nhập", ^{
+                NSFileManager *fm = [NSFileManager defaultManager]; NSString *dir = ImgDir(); NSUInteger n = 0;
+                for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) if ([f hasSuffix:@".preset"]) { [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil]; n++; }
+                [gDataCache removeAllObjects]; Log([NSString stringWithFormat:@"[cache] đã xóa %lu preset", (unsigned long)n]);
+                NDPanelOpen(@"Đã xóa", @"", ^NSArray *{ return @[@{@"items": @[@{@"k": @"text", @"t": [NSString stringWithFormat:@"Đã xóa %lu preset trong bộ nhớ đệm.", (unsigned long)n]}, NDR(@"Xong", 2, NO, NO, ^{})]}]; });
+            }),
+            NDT(@"scope", @"Quét hàm app", @"Ghi tên hàm vào Nhật ký để làm thêm", ^{
+                NSMutableString *out = [NSMutableString string]; NSUInteger total = 0;
+                NSArray *cls = @[@"MultiLayerWizEffectVC", @"MultiLayerEngine", @"ProjectFileManager", @"VideoReviewEditVC", @"MultiLayerNavController", @"QRCodeManager"];
+                NSArray *keys = @[@"clear", @"merge", @"combine", @"loop", @"clip", @"scene", @"delete", @"remove", @"reset", @"layer", @"preview", @"scaling", @"overwrite"];
+                for (NSString *cn in cls) {
+                    Class c = NSClassFromString(cn); if (!c) { [out appendFormat:@"%@: không có\n", cn]; continue; }
+                    for (int meta = 0; meta < 2; meta++) {
+                        unsigned n = 0; Method *ms = class_copyMethodList(meta ? object_getClass(c) : c, &n);
+                        for (unsigned i = 0; i < n; i++) {
+                            NSString *sn = NSStringFromSelector(method_getName(ms[i])), *l = sn.lowercaseString; BOOL hit = NO;
+                            for (NSString *k in keys) if ([l containsString:k]) { hit = YES; break; }
+                            if (hit && total < 400) { total++; [out appendFormat:@"%@ %@[%@] %s\n", cn, meta ? @"+" : @"-", sn, method_getTypeEncoding(ms[i]) ?: ""]; }
+                        }
+                        free(ms);
+                    }
+                }
+                Log([NSString stringWithFormat:@"[quét] %lu hàm\n%@", (unsigned long)total, out]);
+                NDPanelOpen(@"Đã quét", @"", ^NSArray *{ return @[@{@"items": @[@{@"k": @"text", @"t": [NSString stringWithFormat:@"Ghi %lu hàm vào Nhật ký. Mở Nhật ký, chép hết gửi cho mình.", (unsigned long)total]}, NDR(@"Xong", 2, NO, NO, ^{})]}]; });
+            }),
             NDT(@"doc.text", @"Nhật ký", @"Xem lỗi khi cần", ^{ ShowLogGlass(); })]}];
     });
 }
