@@ -131,6 +131,8 @@ typedef id (*VidFn)(id, SEL, id, unsigned long long, float, BOOL);
 static IMP o_vid; static id gVidAsset; static float gVidVol; static BOOL gVidMulti;
 static id h_vid(id self, SEL _cmd, id asset, unsigned long long num, float vol, BOOL multi);
 typedef void (^FillDone)(NSDictionary *);
+static double SceneGap(void) { NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; return [u objectForKey:@"nd.scenedelay"] ? [u doubleForKey:@"nd.scenedelay"] : 0; }
+static BOOL gSceneWaited;
 static double StepGap(void) { NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; return [u objectForKey:@"nd.delay"] ? [u doubleForKey:@"nd.delay"] : 0.05; }
 static void FillLayersAsync(id engine, id image, unsigned long long srcNum, long long srcType, BOOL clear, double gap, FillDone fin);
 static void FillVideoAsync(id engine, id asset, unsigned long long srcNum, float vol, BOOL multi, double gap, FillDone fin);
@@ -1532,16 +1534,15 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
                     [tb addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [bar addSubview:tb];
                 }
                 [ct addSubview:bar]; y += 52;
-            } else if ([k isEqualToString:@"tile"]) {   // nút viên thuốc: tên giữa, mô tả nhỏ dưới; nút đầu nền trắng
-                BOOL prim = (tileN++ == 0); CGFloat RH = 58; NSString *desc = it[@"d"];
-                UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(IN, y + 2, CW, RH); b.tag = 0x6000 + idx; [gPanelItems addObject:it];
-                b.layer.cornerRadius = RH / 2;
-                UIColor *tc = prim ? [UIColor colorWithWhite:0.05 alpha:1] : wh, *dc = prim ? [UIColor colorWithWhite:0.05 alpha:0.55] : gr;
-                if (prim) { b.backgroundColor = [UIColor colorWithWhite:0.96 alpha:1]; }
-                else { b.backgroundColor = [UIColor colorWithWhite:1 alpha:0.07]; b.layer.borderWidth = 0.5; b.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor; }
-                UILabel *tl = HLbl(it[@"t"], HF(16.5, UIFontWeightSemibold), tc, 0.4, NSTextAlignmentCenter, CGRectMake(20, desc.length ? 9 : 0, CW - 40, desc.length ? 24 : RH)); tl.userInteractionEnabled = NO; tl.adjustsFontSizeToFitWidth = YES; tl.minimumScaleFactor = 0.8; [b addSubview:tl];
-                if (desc.length) { UILabel *dl = HLbl(desc, HF(11.5, UIFontWeightRegular), dc, 0.2, NSTextAlignmentCenter, CGRectMake(20, 33, CW - 40, 16)); dl.userInteractionEnabled = NO; dl.adjustsFontSizeToFitWidth = YES; dl.minimumScaleFactor = 0.8; [b addSubview:dl]; }
-                [b addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [ct addSubview:b]; y += RH + 10;
+            } else if ([k isEqualToString:@"tile"]) {   // hàng chức năng gọn: tên + mô tả nhỏ + mũi tên, ngăn bằng đường kẻ mảnh
+                CGFloat RH = 58; NSString *desc = it[@"d"];
+                UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(0, y, PW, RH); b.tag = 0x6000 + idx; [gPanelItems addObject:it];
+                UILabel *tl = HLbl(it[@"t"], HF(16, UIFontWeightMedium), wh, 0.1, NSTextAlignmentLeft, CGRectMake(IN + 4, desc.length ? 10 : 0, PW - 70, desc.length ? 22 : RH)); tl.userInteractionEnabled = NO; [b addSubview:tl];
+                if (desc.length) { UILabel *dl = HLbl(desc, HF(12, UIFontWeightRegular), gr, 0.1, NSTextAlignmentLeft, CGRectMake(IN + 4, 32, PW - 70, 16)); dl.userInteractionEnabled = NO; [b addSubview:dl]; }
+                UIImageSymbolConfiguration *cc = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightMedium];
+                UIImageView *cv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right" withConfiguration:cc]]; cv.tintColor = [UIColor colorWithWhite:1 alpha:0.3]; cv.contentMode = UIViewContentModeCenter; cv.frame = CGRectMake(PW - IN - 20, 0, 20, RH); cv.userInteractionEnabled = NO; [b addSubview:cv];
+                UIView *ln = [[UIView alloc] initWithFrame:CGRectMake(IN + 4, RH - 0.5, PW - 2 * IN - 4, 0.5)]; ln.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08]; ln.userInteractionEnabled = NO; [b addSubview:ln];
+                [b addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [ct addSubview:b]; y += RH;
             } else if ([k isEqualToString:@"view"]) {   // khối giao diện tự vẽ (ví dụ sóng âm)
                 UIView *vv = it[@"v"]; CGFloat vh = [it[@"h"] doubleValue]; [vv removeFromSuperview]; vv.frame = CGRectMake(IN, y + 2, CW, vh); [ct addSubview:vv]; y += vh + 10;
             } else if ([k isEqualToString:@"text"]) {
@@ -1635,6 +1636,14 @@ static void NDSheetFromAlert(UIAlertController *ac) {
 }
 static NSDictionary *NDT(NSString *sym, NSString *t, NSString *d, void (^a)(void)) { return @{@"k": @"tile", @"i": sym ?: @"circle", @"t": t ?: @"", @"d": d ?: @"", @"a": [a copy] ?: [^{} copy]}; }
 static NSDictionary *NDR(NSString *t, int st, BOOL chk, BOOL keep, void (^a)(void)) { return @{@"k": @"row", @"t": t ?: @"", @"st": @(st), @"chk": @(chk), @"keep": @(keep), @"a": [a copy] ?: [^{} copy]}; }
+static void NDSceneDelayMenu(void) {
+    NDPanelOpen(@"Delay đổi Scene", @"THỜI GIAN CHỜ TRƯỚC KHI CHUYỂN SANG SCENE KẾ", ^NSArray *{
+        NSMutableArray *rows = [NSMutableArray array]; double cur = SceneGap(); static const double vals[7] = {0, 0.1, 0.3, 0.5, 1.0, 2.0, 3.0};
+        for (int k = 0; k < 7; k++) { double v = vals[k]; [rows addObject:NDR(v < 0.001 ? @"Không chờ" : [NSString stringWithFormat:@"%.1f giây", v], 0, fabs(v - cur) < 0.001, YES, ^{ [[NSUserDefaults standardUserDefaults] setDouble:v forKey:@"nd.scenedelay"]; })]; }
+        [rows addObject:NDR(@"Xong", 2, NO, NO, ^{})];
+        return @[@{@"items": rows}];
+    });
+}
 static void NDDelayMenu(void) {
     NDPanelOpen(@"Delay", @"THẤP = NHANH · CAO = CHẬM NHƯ NGƯỜI", ^NSArray *{
         NSMutableArray *rows = [NSMutableArray array]; double cur = StepGap(); double vals[] = {0.01, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0};
@@ -1764,6 +1773,7 @@ static void NDMenuShow(void) {
             NDT(@"photo.on.rectangle", @"Thay media", @"Thay ảnh hoặc video vào layer", ^{ StartReplace(); }),
             NDT(@"books.vertical", @"Thư viện", @"Các bộ code đã lưu", ^{ LibOpenKind(0); }),
             NDT(@"timer", @"Delay", @"Tốc độ thao tác", ^{ NDDelayMenu(); }),
+            NDT(@"arrow.left.arrow.right", @"Delay đổi Scene", SceneGap() < 0.001 ? @"Đang: không chờ" : [NSString stringWithFormat:@"Đang: chờ %.1f giây", SceneGap()], ^{ NDSceneDelayMenu(); }),
             NDT(@"speaker.wave.2", @"Âm thanh", @"Tiếng click, nhập mp3, cắt đoạn", ^{ NDSoundMenu(); }),
             NDT(@"photo", @"Ảnh nền", ArtSel() == 0 ? @"Đang: tắt" : (ArtSel() == 1 ? @"Đang: tự đổi theo tab" : [NSString stringWithFormat:@"Đang: ảnh %ld / 3, bấm để đổi", (long)ArtSel() - 1]), ^{ NSInteger n = (ArtSel() + 1) % 5; [[NSUserDefaults standardUserDefaults] setInteger:n forKey:@"nd.art"]; After(0.3, ^{ gMenuTab = 2; NDMenuShow(); }); }),
             NDT(@"cube", @"Lớp 3D", [[NSUserDefaults standardUserDefaults] boolForKey:@"nd.skip3d"] ? @"Đang: tự bỏ qua, không hỏi" : @"Đang: dừng hỏi khi gặp 3D", ^{ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; [u setBool:![u boolForKey:@"nd.skip3d"] forKey:@"nd.skip3d"]; After(0.3, ^{ NDMenuShow(); }); }),
@@ -1805,7 +1815,7 @@ static void NDMenuShow(void) {
                 NDPanelOpen(@"Đã quét", @"", ^NSArray *{ return @[@{@"items": @[@{@"k": @"text", @"t": [NSString stringWithFormat:@"Ghi %lu hàm vào Nhật ký. Mở Nhật ký, chép hết gửi cho mình.", (unsigned long)total]}, NDR(@"Xong", 2, NO, NO, ^{})]}]; });
             }),
             NDT(@"doc.text", @"Nhật ký", @"Xem lỗi khi cần", ^{ ShowLogGlass(); })];
-        NSArray *grp = @[@[@0, @1, @2], @[@7, @8, @9], @[@3, @4, @5, @6], @[@10]];
+        NSArray *grp = @[@[@0, @1, @2], @[@8, @9, @10], @[@3, @4, @5, @6, @7], @[@11]];
         NSMutableArray *acts = [NSMutableArray array];
         for (NSInteger q = 0; q < 4; q++) { NSInteger qq = q; [acts addObject:[^{ gMenuTab = qq; } copy]]; }
         NSMutableArray *its = [NSMutableArray array];
@@ -1983,7 +1993,48 @@ static UIView *BowIcon(CGFloat S) {
     CAShapeLayer *bw = [CAShapeLayer layer]; bw.frame = v.bounds; bw.path = p.CGPath; bw.fillColor = [UIColor colorWithWhite:0.05 alpha:1].CGColor; bw.strokeColor = [UIColor colorWithWhite:1 alpha:0.75].CGColor; bw.lineWidth = 0.9; bw.lineJoin = kCALineJoinRound; [v.layer addSublayer:bw];
     return v;
 }
-static UIView *VoltFabFace(CGFloat S) { return BowIcon(S); }
+// Nút mở menu: trái tim đen bóng, viền bạc, sừng nhỏ và đôi cánh dơi (vẽ bằng đường cong, thiết kế riêng)
+static UIView *BatHeartIcon(CGFloat S) {
+    UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, S, S)]; v.userInteractionEnabled = NO;
+    CGFloat k = S / 100.0, oy = (S - 60 * k) / 2;
+    CGAffineTransform T = CGAffineTransformTranslate(CGAffineTransformMakeScale(k, k), 0, oy / k);
+    UIBezierPath *(^P)(UIBezierPath *) = ^UIBezierPath *(UIBezierPath *p) { [p applyTransform:T]; return p; };
+    UIBezierPath *(^mirror)(UIBezierPath *) = ^UIBezierPath *(UIBezierPath *p) { UIBezierPath *q = [p copy]; [q applyTransform:CGAffineTransformMake(-1, 0, 0, 1, 100, 0)]; return q; };
+    // cánh
+    UIBezierPath *wl = [UIBezierPath bezierPath];
+    [wl moveToPoint:CGPointMake(25, 27)]; [wl addQuadCurveToPoint:CGPointMake(1, 6) controlPoint:CGPointMake(12, 8)];
+    [wl addQuadCurveToPoint:CGPointMake(4, 32) controlPoint:CGPointMake(0, 20)]; [wl addQuadCurveToPoint:CGPointMake(12, 30) controlPoint:CGPointMake(8, 27)];
+    [wl addQuadCurveToPoint:CGPointMake(11, 45) controlPoint:CGPointMake(8, 38)]; [wl addQuadCurveToPoint:CGPointMake(19, 38) controlPoint:CGPointMake(16, 38)];
+    [wl addQuadCurveToPoint:CGPointMake(21, 51) controlPoint:CGPointMake(16, 46)]; [wl addQuadCurveToPoint:CGPointMake(27, 38) controlPoint:CGPointMake(24, 42)]; [wl closePath];
+    UIBezierPath *vl = [UIBezierPath bezierPath];
+    [vl moveToPoint:CGPointMake(26, 30)]; [vl addLineToPoint:CGPointMake(4, 32)]; [vl moveToPoint:CGPointMake(26, 31)]; [vl addLineToPoint:CGPointMake(11, 45)]; [vl moveToPoint:CGPointMake(26, 32)]; [vl addLineToPoint:CGPointMake(21, 51)]; [vl moveToPoint:CGPointMake(26, 29)]; [vl addLineToPoint:CGPointMake(3, 10)];
+    UIBezierPath *wings = [UIBezierPath bezierPath]; [wings appendPath:P([wl copy])]; [wings appendPath:P(mirror(wl))];
+    UIBezierPath *veins = [UIBezierPath bezierPath]; [veins appendPath:P([vl copy])]; [veins appendPath:P(mirror(vl))];
+    CAGradientLayer *wg = [CAGradientLayer layer]; wg.frame = v.bounds; wg.colors = @[(id)[UIColor colorWithWhite:0.62 alpha:1].CGColor, (id)[UIColor colorWithWhite:0.16 alpha:1].CGColor, (id)[UIColor colorWithWhite:0.07 alpha:1].CGColor]; wg.startPoint = CGPointMake(0.5, 0); wg.endPoint = CGPointMake(0.5, 1);
+    CAShapeLayer *wm = [CAShapeLayer layer]; wm.frame = v.bounds; wm.path = wings.CGPath; wm.fillColor = UIColor.blackColor.CGColor; wg.mask = wm; [v.layer addSublayer:wg];
+    CAShapeLayer *wr = [CAShapeLayer layer]; wr.frame = v.bounds; wr.path = wings.CGPath; wr.fillColor = nil; wr.strokeColor = [UIColor colorWithWhite:0.9 alpha:0.95].CGColor; wr.lineWidth = MAX(0.8, S * 0.014); wr.lineJoin = kCALineJoinRound; [v.layer addSublayer:wr];
+    CAShapeLayer *vn = [CAShapeLayer layer]; vn.frame = v.bounds; vn.path = veins.CGPath; vn.fillColor = nil; vn.strokeColor = [UIColor colorWithWhite:0.85 alpha:0.35].CGColor; vn.lineWidth = MAX(0.5, S * 0.008); [v.layer addSublayer:vn];
+    // sừng
+    UIBezierPath *hn = [UIBezierPath bezierPath]; [hn moveToPoint:CGPointMake(30, 21)]; [hn addQuadCurveToPoint:CGPointMake(28, 6) controlPoint:CGPointMake(25, 14)]; [hn addQuadCurveToPoint:CGPointMake(39, 15) controlPoint:CGPointMake(35, 8)]; [hn closePath];
+    UIBezierPath *horns = [UIBezierPath bezierPath]; [horns appendPath:P([hn copy])]; [horns appendPath:P(mirror(hn))];
+    CAShapeLayer *hs = [CAShapeLayer layer]; hs.frame = v.bounds; hs.path = horns.CGPath; hs.fillColor = [UIColor colorWithWhite:0.05 alpha:1].CGColor; hs.strokeColor = [UIColor colorWithWhite:0.92 alpha:1].CGColor; hs.lineWidth = MAX(0.8, S * 0.016); hs.lineJoin = kCALineJoinRound; [v.layer addSublayer:hs];
+    // trái tim
+    UIBezierPath *ht = [UIBezierPath bezierPath];
+    [ht moveToPoint:CGPointMake(50, 55)]; [ht addCurveToPoint:CGPointMake(24, 32) controlPoint1:CGPointMake(41, 49) controlPoint2:CGPointMake(24, 43)];
+    [ht addCurveToPoint:CGPointMake(37, 15) controlPoint1:CGPointMake(24, 22) controlPoint2:CGPointMake(29, 15)]; [ht addCurveToPoint:CGPointMake(50, 25) controlPoint1:CGPointMake(44, 15) controlPoint2:CGPointMake(48, 20)];
+    [ht addCurveToPoint:CGPointMake(63, 15) controlPoint1:CGPointMake(52, 20) controlPoint2:CGPointMake(56, 15)]; [ht addCurveToPoint:CGPointMake(76, 32) controlPoint1:CGPointMake(71, 15) controlPoint2:CGPointMake(76, 22)];
+    [ht addCurveToPoint:CGPointMake(50, 55) controlPoint1:CGPointMake(76, 43) controlPoint2:CGPointMake(59, 49)]; [ht closePath]; P(ht);
+    CAGradientLayer *hg = [CAGradientLayer layer]; hg.frame = v.bounds; hg.colors = @[(id)[UIColor colorWithRed:0.20 green:0.19 blue:0.24 alpha:1].CGColor, (id)[UIColor colorWithWhite:0.02 alpha:1].CGColor]; hg.startPoint = CGPointMake(0.3, 0); hg.endPoint = CGPointMake(0.6, 1);
+    CAShapeLayer *hm = [CAShapeLayer layer]; hm.frame = v.bounds; hm.path = ht.CGPath; hm.fillColor = UIColor.blackColor.CGColor; hg.mask = hm; [v.layer addSublayer:hg];
+    UIBezierPath *hl = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(30, 19, 13, 6)]; [hl applyTransform:CGAffineTransformMakeRotation(-0.5)]; // vệt sáng
+    CAShapeLayer *hlay = [CAShapeLayer layer]; hlay.frame = v.bounds; { UIBezierPath *q = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(30, 19, 13, 6)]; [q applyTransform:CGAffineTransformMake(1, 0, 0, 1, 0, 0)]; hlay.path = P(q).CGPath; } hlay.fillColor = [UIColor colorWithWhite:1 alpha:0.30].CGColor; hlay.transform = CATransform3DIdentity; [v.layer addSublayer:hlay];
+    CAGradientLayer *rg = [CAGradientLayer layer]; rg.frame = v.bounds; rg.colors = @[(id)[UIColor colorWithWhite:1 alpha:1].CGColor, (id)[UIColor colorWithWhite:0.55 alpha:1].CGColor, (id)[UIColor colorWithWhite:0.95 alpha:1].CGColor, (id)[UIColor colorWithWhite:0.6 alpha:1].CGColor]; rg.startPoint = CGPointMake(0, 0); rg.endPoint = CGPointMake(1, 1);
+    CAShapeLayer *rm = [CAShapeLayer layer]; rm.frame = v.bounds; rm.path = ht.CGPath; rm.fillColor = nil; rm.strokeColor = UIColor.blackColor.CGColor; rm.lineWidth = MAX(1.4, S * 0.03); rm.lineJoin = kCALineJoinRound; rg.mask = rm; [v.layer addSublayer:rg];
+    v.layer.shadowColor = [UIColor colorWithRed:0.75 green:0.78 blue:1 alpha:1].CGColor; v.layer.shadowOpacity = 0.35; v.layer.shadowRadius = 7; v.layer.shadowOffset = CGSizeZero;
+    CABasicAnimation *fl = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"]; fl.fromValue = @-1.5; fl.toValue = @1.5; fl.duration = 2.6; fl.autoreverses = YES; fl.repeatCount = HUGE_VALF; fl.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]; [v.layer addAnimation:fl forKey:@"f"];
+    return v;
+}
+static UIView *VoltFabFace(CGFloat S) { return BatHeartIcon(S); }
 static UIView *VoltFabInner(CGFloat S) {
     return VoltFabFace(S);
     UIImage *cu = nil;
@@ -2038,7 +2089,7 @@ static void NDFabRefresh(void) {
     self.W = w.bounds.size.width;
     self.H = 446;
 
-    UIView *fab = VoltFab(56); { CGFloat fx = 16 + 23, fy = w.bounds.size.height - 150 + 23; NSUserDefaults *ud = [NSUserDefaults standardUserDefaults]; if ([ud objectForKey:@"ngduong.fabx"]) { fx = [ud doubleForKey:@"ngduong.fabx"]; fy = [ud doubleForKey:@"ngduong.faby"]; } fx = MAX(32, MIN(w.bounds.size.width - 32, fx)); fy = MAX(50, MIN(w.bounds.size.height - 50, fy)); fab.center = CGPointMake(fx, fy); }
+    UIView *fab = VoltFab(66); { CGFloat fx = 16 + 33, fy = w.bounds.size.height - 150 + 33; NSUserDefaults *ud = [NSUserDefaults standardUserDefaults]; if ([ud objectForKey:@"ngduong.fabx"]) { fx = [ud doubleForKey:@"ngduong.fabx"]; fy = [ud doubleForKey:@"ngduong.faby"]; } fx = MAX(32, MIN(w.bounds.size.width - 32, fx)); fy = MAX(50, MIN(w.bounds.size.height - 50, fy)); fab.center = CGPointMake(fx, fy); }
     fab.layer.shadowColor = UIColor.blackColor.CGColor; fab.layer.shadowRadius = 10; fab.layer.shadowOpacity = 0.25; fab.layer.shadowOffset = CGSizeMake(0, 4);
     [fab addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openSheet)]];
     [fab addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFab:)]];
@@ -2491,6 +2542,8 @@ static void GoToScene(id rev, long long target, int guard, void (^done)(BOOL)) {
     long long cur = Num(rev, @"sceneIndex");
     if (cur == target) { done(YES); return; }
     if (guard > 150 || gBulkCancel) { done(NO); return; }
+    if (guard == 0 && !gSceneWaited && SceneGap() > 0.001) { gSceneWaited = YES; After(SceneGap(), ^{ GoToScene(rev, target, 0, done); }); return; }   // chờ trước khi đổi Scene
+    gSceneWaited = NO;
     SEL s = NSSelectorFromString(cur < target ? @"seekToNextScene" : @"seekToPreviousScene");
     if (![rev respondsToSelector:s]) { done(NO); return; }
     ((void (*)(id, SEL))objc_msgSend)(rev, s);
