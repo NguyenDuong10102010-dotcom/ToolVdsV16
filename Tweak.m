@@ -1694,7 +1694,7 @@ static void NDSoundTrim(NSURL *src) {
     [sl addAction:[UIAction actionWithHandler:^(UIAction *a) { start = wsl.value; upd(); }] forControlEvents:UIControlEventValueChanged];
     NDWaveLoad(as, dur, ^(NSArray *pk) { peaks = pk; upd(); });
     NDPanelOpen(@"Cắt âm thanh", @"CHỌN ĐOẠN CLICK, TỐI ĐA 1 GIÂY", ^NSArray *{
-        double opts[] = {0.1, 0.2, 0.3, 0.5, 0.75, 1.0};
+        static const double opts[6] = {0.1, 0.2, 0.3, 0.5, 0.75, 1.0};
         return @[@{@"items": @[
             @{@"k": @"view", @"v": box, @"h": @128},
             NDR([NSString stringWithFormat:@"Độ dài: %.2f giây  (bấm để đổi)", len], 0, NO, YES, ^{ double nx = opts[0]; for (int q = 0; q < 6; q++) if (opts[q] > len + 0.001 && opts[q] <= dur + 0.001) { nx = opts[q]; break; } len = MIN(nx, dur); upd(); }),
