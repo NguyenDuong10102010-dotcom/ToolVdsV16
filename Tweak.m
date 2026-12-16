@@ -25,6 +25,11 @@
 #import <dlfcn.h>
 #import <CoreMedia/CoreMedia.h>
 #import <Security/Security.h>
+#import <mach/mach.h>
+#import <sys/sysctl.h>
+#import <ifaddrs.h>
+#import <arpa/inet.h>
+#import <net/if.h>
 
 
 #pragma mark - Tương thích iOS 13+ (UIAction chỉ có từ iOS 14)
@@ -1457,11 +1462,47 @@ static void NDTiltStart(void) {
         gTiltView.layer.transform = t;
     }];
 }
+
+static NSString *NDHdrBase(void) { NSString *d = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject; return [d stringByAppendingPathComponent:@"ngduong_head"]; }
+static NSString *NDHdrFile(void) { NSString *e = [[NSUserDefaults standardUserDefaults] stringForKey:@"nd.hdr.ext"]; if (!e.length) return nil; NSString *p = [NDHdrBase() stringByAppendingPathExtension:e]; return [[NSFileManager defaultManager] fileExistsAtPath:p] ? p : nil; }
+static BOOL HeadHas(void) { return ArtSel() == 5 ? (NDHdrFile() != nil) : (HeadArt() != nil); }
+static CGFloat HdrAlpha(void) { id v = [[NSUserDefaults standardUserDefaults] objectForKey:@"nd.hdr.alpha"]; return v ? MAX(0.3, MIN(1.0, [v doubleValue])) : 0.82; }
+static AVQueuePlayer *gHdrPlayer; static AVPlayerLooper *gHdrLooper; static NSString *gGifP; static UIImage *gGifI;
+static void NDHdrStop(void) { [gHdrPlayer pause]; gHdrLooper = nil; gHdrPlayer = nil; }
+static UIImage *NDGifImage(NSString *path) {
+    if ([gGifP isEqualToString:path] && gGifI) return gGifI;
+    CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL); if (!src) return nil;
+    size_t n = CGImageSourceGetCount(src), step = n > 60 ? (n + 59) / 60 : 1; NSMutableArray *fr = [NSMutableArray array]; double tot = 0;
+    NSDictionary *topt = @{(id)kCGImageSourceCreateThumbnailFromImageAlways: @YES, (id)kCGImageSourceCreateThumbnailWithTransform: @YES, (id)kCGImageSourceThumbnailMaxPixelSize: @720};
+    for (size_t i = 0; i < n; i += step) {
+        CGImageRef cg = CGImageSourceCreateThumbnailAtIndex(src, i, (__bridge CFDictionaryRef)topt); if (!cg) continue;
+        [fr addObject:[UIImage imageWithCGImage:cg]]; CGImageRelease(cg);
+        NSDictionary *pr = (__bridge_transfer NSDictionary *)CGImageSourceCopyPropertiesAtIndex(src, i, NULL); NSDictionary *g = pr[(id)kCGImagePropertyGIFDictionary];
+        double dl = [g[(id)kCGImagePropertyGIFUnclampedDelayTime] doubleValue]; if (dl < 0.011) dl = [g[(id)kCGImagePropertyGIFDelayTime] doubleValue]; if (dl < 0.011) dl = 0.1; tot += dl * step;
+    }
+    CFRelease(src); if (!fr.count) return nil;
+    UIImage *im = fr.count > 1 ? [UIImage animatedImageWithImages:fr duration:MAX(tot, 0.2)] : fr[0]; gGifP = path; gGifI = im; return im;
+}
+static UIView *NDHeaderMedia(CGRect r) {
+    UIView *c = [[UIView alloc] initWithFrame:r]; c.clipsToBounds = YES; NDHdrStop();
+    if (ArtSel() == 5) {
+        NSString *p = NDHdrFile(); NSString *kind = [[NSUserDefaults standardUserDefaults] stringForKey:@"nd.hdr.kind"];
+        if (p && [kind isEqualToString:@"vid"]) {
+            AVPlayerItem *it = [AVPlayerItem playerItemWithAsset:[AVAsset assetWithURL:[NSURL fileURLWithPath:p]]];
+            gHdrPlayer = [AVQueuePlayer new]; gHdrPlayer.muted = YES; gHdrLooper = [AVPlayerLooper playerLooperWithPlayer:gHdrPlayer templateItem:it];
+            AVPlayerLayer *pl = [AVPlayerLayer playerLayerWithPlayer:gHdrPlayer]; pl.videoGravity = AVLayerVideoGravityResizeAspectFill; pl.frame = c.bounds; [c.layer addSublayer:pl]; [gHdrPlayer play];
+        } else if (p) {
+            UIImage *im = [kind isEqualToString:@"gif"] ? NDGifImage(p) : [UIImage imageWithContentsOfFile:p];
+            UIImageView *iv = [[UIImageView alloc] initWithImage:im]; iv.frame = c.bounds; iv.contentMode = UIViewContentModeScaleAspectFill; iv.clipsToBounds = YES; [c addSubview:iv];
+        }
+    } else {
+        UIImageView *iv = [[UIImageView alloc] initWithImage:HeadArt()]; iv.frame = c.bounds; iv.contentMode = UIViewContentModeScaleAspectFill; iv.clipsToBounds = YES; [c addSubview:iv]; gArtIV = iv;
+    }
+    return c;
+}
 static UIView *HBgView(CGSize sz) {
     UIView *h = [[UIView alloc] initWithFrame:CGRectMake(0, 0, sz.width, sz.height)]; h.userInteractionEnabled = NO;
     h.backgroundColor = [UIColor colorWithRed:0.04 green:0.04 blue:0.05 alpha:0.98];
-    UIImage *bgi = ArtImg(NO);
-    if (bgi) { UIImageView *bv = [[UIImageView alloc] initWithImage:bgi]; bv.frame = CGRectInset(h.bounds, -18, -18); gBgIV = bv; bv.contentMode = UIViewContentModeScaleAspectFill; bv.clipsToBounds = YES; bv.alpha = 0.13; [h addSubview:bv]; }
     CAGradientLayer *g1 = [CAGradientLayer layer]; g1.frame = h.bounds; g1.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.10].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.0].CGColor]; g1.startPoint = CGPointMake(0.9, 0); g1.endPoint = CGPointMake(0.3, 0.45); [h.layer addSublayer:g1];
     UILabel *st = [[UILabel alloc] initWithFrame:CGRectMake(14, 10, 20, 20)]; st.text = @"✦"; st.textColor = [UIColor colorWithWhite:1 alpha:0.7]; st.font = [UIFont systemFontOfSize:14]; [h addSubview:st];
     return h;
@@ -1501,19 +1542,19 @@ static void NDPanelOpen(NSString *title, NSString *sub, NSArray *(^build)(void))
 @end
 static void NDPanelClose(void (^then)(void)) {
     UIView *r = gPanel; if (!r) { if (then) then(); return; }
-    gPanel = nil; gPanelBuild = nil; [r endEditing:YES]; NDTiltStop();
+    gPanel = nil; gPanelBuild = nil; [r endEditing:YES]; NDTiltStop(); NDHdrStop();
     if (gKbObs) { [[NSNotificationCenter defaultCenter] removeObserver:gKbObs]; gKbObs = nil; }
     UIView *sh = [r viewWithTag:0x4E52], *dm = [r viewWithTag:0x4E51];
     [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{ sh.transform = CGAffineTransformMakeScale(0.92, 0.92); sh.alpha = 0; dm.alpha = 0; } completion:^(BOOL f) { [r removeFromSuperview]; if (then) then(); }];
 }
 static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     UIWindow *w = KeyWindow(); if (!w || !gPanelBuild) return;
-    NDTiltStop(); gArtIV = nil; gBgIV = nil; gTiltView = nil;
+    NDTiltStop(); NDHdrStop(); gArtIV = nil; gBgIV = nil; gTiltView = nil;
     if (gPanel) { [gPanel removeFromSuperview]; gPanel = nil; }
     if (gKbObs) { [[NSNotificationCenter defaultCenter] removeObserver:gKbObs]; gKbObs = nil; }
     UIColor *wh = [UIColor colorWithWhite:1 alpha:0.94], *gr = [UIColor colorWithWhite:1 alpha:0.46], *hl = [UIColor colorWithWhite:1 alpha:0.10];
     CGFloat W0 = w.bounds.size.width, H0 = w.bounds.size.height, safeT = w.safeAreaInsets.top + 12, safeB = w.safeAreaInsets.bottom + 12;
-    CGFloat PW = MIN(W0 - 40, 360), PX = (W0 - PW) / 2, IN = 16, CW = PW - 2 * IN; BOOL isMainP = [(gPanelTitle ?: NDNAME) isEqualToString:NDNAME] && HeadArt(); CGFloat HH = isMainP ? 158 : 70, artH = 112;
+    CGFloat PW = MIN(W0 - 40, 360), PX = (W0 - PW) / 2, IN = 16, CW = PW - 2 * IN; BOOL isMainP = [(gPanelTitle ?: NDNAME) isEqualToString:NDNAME] && HeadHas(); CGFloat HH = isMainP ? 158 : 70, artH = 112;
     gPanelItems = [NSMutableArray array];
     UIView *root = [[UIView alloc] initWithFrame:w.bounds]; root.tag = 0x4E50; root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     UIView *dim = [[UIView alloc] initWithFrame:root.bounds]; dim.tag = 0x4E51; dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.5]; dim.alpha = anim ? 0 : 1;
@@ -1577,8 +1618,8 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     UIView *cl = [[UIView alloc] initWithFrame:card.bounds]; cl.layer.cornerRadius = 26; cl.clipsToBounds = YES; cl.layer.borderWidth = 0.5; cl.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.14].CGColor; [card addSubview:cl];
     [cl addSubview:HBgView(card.bounds.size)];
     if (isMainP) {   // ảnh nhân vật ở đầu thẻ, mờ dần xuống dưới
-        UIView *av = [[UIView alloc] initWithFrame:CGRectMake(0, 0, PW, artH)]; av.clipsToBounds = YES; av.alpha = 0.82;
-        UIImageView *aiv = [[UIImageView alloc] initWithImage:HeadArt()]; aiv.frame = CGRectInset(av.bounds, -16, -12); aiv.contentMode = UIViewContentModeScaleAspectFill; aiv.clipsToBounds = YES; [av addSubview:aiv]; gArtIV = aiv;
+        UIView *av = [[UIView alloc] initWithFrame:CGRectMake(0, 0, PW, artH)]; av.clipsToBounds = YES; av.alpha = HdrAlpha();
+        [av addSubview:NDHeaderMedia(CGRectInset(av.bounds, -16, -12))];
         CAGradientLayer *mk = [CAGradientLayer layer]; mk.frame = av.bounds; mk.colors = @[(id)[UIColor colorWithWhite:0 alpha:1].CGColor, (id)[UIColor colorWithWhite:0 alpha:1].CGColor, (id)[UIColor colorWithWhite:0 alpha:0].CGColor]; mk.locations = @[@0, @0.45, @1]; av.layer.mask = mk; [cl addSubview:av];
     }
     { NSString *tt0 = gPanelTitle ?: NDNAME; BOOL isMain = [tt0 isEqualToString:NDNAME]; UIFont *gf = [UIFont fontWithName:@"Georgia-Italic" size:isMain ? 22 : 19] ?: HF(19, UIFontWeightSemibold);
@@ -1763,6 +1804,144 @@ static void NDSoundMenu(void) {
             NDR(@"Xong", 3, NO, NO, ^{})]}];
     });
 }
+
+static void NDMenuShow(void);
+@interface NDHdrPick : NSObject <PHPickerViewControllerDelegate> @end
+static NDHdrPick *gHdrPick;
+static void NDHdrSaved(NSString *ext, NSString *kind) {
+    dispatch_async(dispatch_get_main_queue(), ^{ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; [u setObject:ext forKey:@"nd.hdr.ext"]; [u setObject:kind forKey:@"nd.hdr.kind"]; [u setInteger:5 forKey:@"nd.art"]; gGifP = nil; gGifI = nil; gMenuTab = 2; After(0.35, ^{ NDMenuShow(); }); });
+}
+static void NDHdrClearOld(void) { for (NSString *e in @[@"gif", @"jpg", @"mov"]) [[NSFileManager defaultManager] removeItemAtPath:[NDHdrBase() stringByAppendingPathExtension:e] error:nil]; }
+@implementation NDHdrPick
+- (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results {
+    [picker dismissViewControllerAnimated:YES completion:nil]; PHPickerResult *r = results.firstObject; if (!r) return;
+    NSItemProvider *pv = r.itemProvider;
+    if ([pv hasItemConformingToTypeIdentifier:@"public.movie"]) {
+        [pv loadFileRepresentationForTypeIdentifier:@"public.movie" completionHandler:^(NSURL *url, NSError *e) {
+            if (!url) return; NDHdrClearOld(); NSString *dst = [NDHdrBase() stringByAppendingPathExtension:@"mov"];
+            if ([[NSFileManager defaultManager] copyItemAtURL:url toURL:[NSURL fileURLWithPath:dst] error:nil]) NDHdrSaved(@"mov", @"vid");
+        }];
+    } else {
+        NSString *tid = [pv hasItemConformingToTypeIdentifier:@"com.compuserve.gif"] ? @"com.compuserve.gif" : @"public.image";
+        [pv loadDataRepresentationForTypeIdentifier:tid completionHandler:^(NSData *d, NSError *e) {
+            if (!d.length) return; BOOL gif = d.length > 6 && memcmp(d.bytes, "GIF8", 4) == 0; NSString *ext = gif ? @"gif" : @"jpg";
+            if (!gif) { UIImage *im = [UIImage imageWithData:d]; NSData *j = im ? UIImageJPEGRepresentation(im, 0.92) : nil; if (!j) return; d = j; }
+            NDHdrClearOld(); if ([d writeToFile:[NDHdrBase() stringByAppendingPathExtension:ext] atomically:YES]) NDHdrSaved(ext, gif ? @"gif" : @"img");
+        }];
+    }
+}
+@end
+static void NDHdrImport(void) {
+    Class pc = NSClassFromString(@"PHPickerViewController"), cc = NSClassFromString(@"PHPickerConfiguration"); if (!pc || !cc) { NDNote(@"Máy không mở được thư viện ảnh"); return; }
+    PHPickerConfiguration *cfg = [[cc alloc] init]; cfg.filter = [PHPickerFilter anyFilterMatchingSubfilters:@[[PHPickerFilter imagesFilter], [PHPickerFilter videosFilter]]]; cfg.selectionLimit = 1;
+    PHPickerViewController *p = [[pc alloc] initWithConfiguration:cfg]; gHdrPick = [NDHdrPick new]; p.delegate = gHdrPick;
+    [TopVC() presentViewController:p animated:YES completion:nil];
+}
+static void NDHeaderMenu(void) {
+    NDPanelOpen(@"Ảnh header", @"ẢNH · GIF · VIDEO PHÍA TRÊN", ^NSArray *{
+        NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; NSInteger a = ArtSel(); BOOL has = NDHdrFile() != nil; CGFloat al = HdrAlpha();
+        NSMutableArray *its = [NSMutableArray array]; NSArray *nm = @[@"Tắt", @"Tự đổi theo tab", @"Nhân vật 1", @"Nhân vật 2", @"Nhân vật 3"];
+        for (NSInteger q = 0; q < 5; q++) { NSInteger qq = q; [its addObject:NDR(nm[q], 0, a == q, YES, ^{ [u setInteger:qq forKey:@"nd.art"]; })]; }
+        NSString *k = [u stringForKey:@"nd.hdr.kind"]; NSString *kn = [k isEqualToString:@"vid"] ? @"video" : ([k isEqualToString:@"gif"] ? @"GIF" : @"ảnh");
+        [its addObject:NDR(has ? [NSString stringWithFormat:@"Của bạn (%@)", kn] : @"Của bạn (chưa nhập)", 0, a == 5, YES, ^{ if (NDHdrFile()) [u setInteger:5 forKey:@"nd.art"]; else NDNote(@"Hãy nhập ảnh, GIF hoặc video trước"); })];
+        [its addObject:NDR(@"Nhập ảnh / GIF / video…", 2, NO, NO, ^{ NDHdrImport(); })];
+        [its addObject:NDR([NSString stringWithFormat:@"Độ sáng ảnh: %d%%", (int)lround(al * 100)], 0, NO, YES, ^{ CGFloat n = al > 0.95 ? 0.4 : (al > 0.75 ? 1.0 : (al > 0.55 ? 0.82 : 0.65)); [u setDouble:n forKey:@"nd.hdr.alpha"]; })];
+        [its addObject:NDR(@"Xong", 3, NO, NO, ^{ gMenuTab = 2; After(0.2, ^{ NDMenuShow(); }); })];
+        return @[@{@"items": its}];
+    });
+}
+
+// ===== Thông tin máy =====
+static NSString *NDSys(const char *name) { size_t sz = 0; if (sysctlbyname(name, NULL, &sz, NULL, 0) != 0 || !sz) return @""; char *b = calloc(1, sz + 1); sysctlbyname(name, b, &sz, NULL, 0); NSString *r = [NSString stringWithUTF8String:b] ?: @""; free(b); return r; }
+static NSString *NDBytes(double b) { return [NSByteCountFormatter stringFromByteCount:(long long)b countStyle:NSByteCountFormatterCountStyleFile]; }
+static NSString *NDUp(NSTimeInterval t) { long s = (long)t, d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60; return d > 0 ? [NSString stringWithFormat:@"%ld ngày %ld giờ %ld phút", d, h, m] : [NSString stringWithFormat:@"%ld giờ %ld phút", h, m]; }
+static NSString *NDModelName(NSString *i) {
+    NSDictionary *m = @{@"iPhone10,1": @"iPhone 8", @"iPhone10,4": @"iPhone 8", @"iPhone10,2": @"iPhone 8 Plus", @"iPhone10,5": @"iPhone 8 Plus", @"iPhone10,3": @"iPhone X", @"iPhone10,6": @"iPhone X",
+        @"iPhone11,2": @"iPhone XS", @"iPhone11,4": @"iPhone XS Max", @"iPhone11,6": @"iPhone XS Max", @"iPhone11,8": @"iPhone XR", @"iPhone12,1": @"iPhone 11", @"iPhone12,3": @"iPhone 11 Pro", @"iPhone12,5": @"iPhone 11 Pro Max", @"iPhone12,8": @"iPhone SE (2020)",
+        @"iPhone13,1": @"iPhone 12 mini", @"iPhone13,2": @"iPhone 12", @"iPhone13,3": @"iPhone 12 Pro", @"iPhone13,4": @"iPhone 12 Pro Max", @"iPhone14,4": @"iPhone 13 mini", @"iPhone14,5": @"iPhone 13", @"iPhone14,2": @"iPhone 13 Pro", @"iPhone14,3": @"iPhone 13 Pro Max", @"iPhone14,6": @"iPhone SE (2022)",
+        @"iPhone14,7": @"iPhone 14", @"iPhone14,8": @"iPhone 14 Plus", @"iPhone15,2": @"iPhone 14 Pro", @"iPhone15,3": @"iPhone 14 Pro Max", @"iPhone15,4": @"iPhone 15", @"iPhone15,5": @"iPhone 15 Plus", @"iPhone16,1": @"iPhone 15 Pro", @"iPhone16,2": @"iPhone 15 Pro Max",
+        @"iPhone17,1": @"iPhone 16 Pro", @"iPhone17,2": @"iPhone 16 Pro Max", @"iPhone17,3": @"iPhone 16", @"iPhone17,4": @"iPhone 16 Plus"};
+    return m[i] ?: i;
+}
+static NSString *NDChip(NSString *i) {
+    if (![i hasPrefix:@"iPhone"]) return @"";
+    NSInteger mj = [[i substringFromIndex:6] integerValue]; NSDictionary *c = @{@10: @"A11 Bionic", @11: @"A12 Bionic", @12: @"A13 Bionic", @13: @"A14 Bionic", @14: @"A15 Bionic", @15: @"A16 Bionic", @16: @"A17 Pro", @17: @"A18"};
+    if (mj == 14 && ([i isEqualToString:@"iPhone14,7"] || [i isEqualToString:@"iPhone14,8"])) return @"A15 Bionic";
+    return c[@(mj)] ?: @"";
+}
+static NSString *NDPerm(NSInteger st) { switch (st) { case 0: return @"Chưa hỏi"; case 1: return @"Bị hạn chế"; case 2: return @"Từ chối"; case 3: return @"Đã cấp"; case 4: return @"Cấp một phần"; } return @"?"; }
+static NSString *gInfoDocSz;
+static NSArray *NDInfoSections(void) {
+    UIDevice *dv = [UIDevice currentDevice]; NSProcessInfo *pi = [NSProcessInfo processInfo]; UIScreen *sc = [UIScreen mainScreen]; NSDictionary *bi = [[NSBundle mainBundle] infoDictionary];
+    NSString *mid = NDSys("hw.machine"); if (!mid.length || [mid hasPrefix:@"arm64"] || [mid hasPrefix:@"x86"]) mid = [pi.environment[@"SIMULATOR_MODEL_IDENTIFIER"] description] ?: mid;
+    NSString *chip = NDChip(mid); struct utsname un; uname(&un);
+    NSMutableArray *dev = [NSMutableArray arrayWithObjects:@[@"Máy", NDModelName(mid)], @[@"Mã máy", mid], nil];
+    if (chip.length) [dev addObject:@[@"Chip", chip]];
+    [dev addObjectsFromArray:@[@[@"Hệ điều hành", [NSString stringWithFormat:@"%@ %@", dv.systemName, dv.systemVersion]], @[@"Nhân hệ thống", [NSString stringWithFormat:@"Darwin %s", un.release]], @[@"Tên máy", dv.name ?: @"?"],
+        @[@"CPU", [NSString stringWithFormat:@"%lu nhân (đang dùng %lu)", (unsigned long)pi.processorCount, (unsigned long)pi.activeProcessorCount]], @[@"RAM", NDBytes(pi.physicalMemory)],
+        @[@"Nhiệt độ máy", ({ NSString *t = @"Bình thường"; switch (pi.thermalState) { case NSProcessInfoThermalStateFair: t = @"Hơi nóng"; break; case NSProcessInfoThermalStateSerious: t = @"Nóng"; break; case NSProcessInfoThermalStateCritical: t = @"Rất nóng"; break; default: break; } t; })],
+        @[@"Tiết kiệm pin", pi.lowPowerModeEnabled ? @"Đang bật" : @"Tắt"], @[@"Đã bật máy", NDUp(pi.systemUptime)]]];
+    dv.batteryMonitoringEnabled = YES; float lv = dv.batteryLevel; NSString *bs = @"Không rõ"; switch (dv.batteryState) { case UIDeviceBatteryStateCharging: bs = @"Đang sạc"; break; case UIDeviceBatteryStateFull: bs = @"Đầy"; break; case UIDeviceBatteryStateUnplugged: bs = @"Không sạc"; break; default: break; }
+    NSArray *scr = @[@[@"Kích thước", [NSString stringWithFormat:@"%.0f × %.0f pt", sc.bounds.size.width, sc.bounds.size.height]], @[@"Độ phân giải", [NSString stringWithFormat:@"%.0f × %.0f px", sc.nativeBounds.size.width, sc.nativeBounds.size.height]],
+        @[@"Tỷ lệ / tần số", [NSString stringWithFormat:@"@%.0fx · %ld Hz", sc.scale, (long)sc.maximumFramesPerSecond]], @[@"Độ sáng", [NSString stringWithFormat:@"%d%%", (int)lround(sc.brightness * 100)]],
+        @[@"Pin", lv < 0 ? @"Không rõ" : [NSString stringWithFormat:@"%d%% · %@", (int)lround(lv * 100), bs]]];
+    NSDictionary *fa = nil; { NSURL *hu = [NSURL fileURLWithPath:NSHomeDirectory()]; fa = [hu resourceValuesForKeys:@[NSURLVolumeTotalCapacityKey, NSURLVolumeAvailableCapacityForImportantUsageKey, NSURLVolumeAvailableCapacityKey] error:nil]; }
+    double tot = [fa[NSURLVolumeTotalCapacityKey] doubleValue], fre = [fa[NSURLVolumeAvailableCapacityForImportantUsageKey] doubleValue]; if (fre <= 0) fre = [fa[NSURLVolumeAvailableCapacityKey] doubleValue];
+    mach_port_t hp = mach_host_self(); vm_size_t pg = 0; host_page_size(hp, &pg); vm_statistics64_data_t vs; mach_msg_type_number_t cnt = HOST_VM_INFO64_COUNT; double rf = 0;
+    if (host_statistics64(hp, HOST_VM_INFO64, (host_info64_t)&vs, &cnt) == KERN_SUCCESS) rf = ((double)vs.free_count + (double)vs.inactive_count) * (double)pg;
+    task_vm_info_data_t ti; mach_msg_type_number_t c2 = TASK_VM_INFO_COUNT; double fp = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&ti, &c2) == KERN_SUCCESS ? (double)ti.phys_footprint : 0;
+    NSArray *mem = @[@[@"Bộ nhớ máy", tot > 0 ? NDBytes(tot) : @"?"], @[@"Còn trống", fre > 0 ? NDBytes(fre) : @"?"], @[@"Đã dùng", tot > 0 ? [NSString stringWithFormat:@"%@ (%d%%)", NDBytes(tot - fre), (int)lround((tot - fre) / tot * 100)] : @"?"],
+        @[@"RAM còn trống", rf > 0 ? NDBytes(rf) : @"?"], @[@"RAM app đang dùng", fp > 0 ? NDBytes(fp) : @"?"], @[@"RAM app còn được cấp", NDBytes((double)os_proc_available_memory())]];
+    NSString *wifi = nil, *cell = nil; struct ifaddrs *ifs = NULL;
+    if (getifaddrs(&ifs) == 0) { for (struct ifaddrs *p = ifs; p; p = p->ifa_next) { if (!p->ifa_addr || !(p->ifa_flags & IFF_UP) || p->ifa_addr->sa_family != AF_INET) continue; char buf[INET_ADDRSTRLEN]; inet_ntop(AF_INET, &((struct sockaddr_in *)p->ifa_addr)->sin_addr, buf, sizeof buf); NSString *n = @(p->ifa_name); if ([n isEqualToString:@"en0"]) wifi = @(buf); else if ([n hasPrefix:@"pdp_ip"] && !cell) cell = @(buf); } freeifaddrs(ifs); }
+    NSLocale *lc = [NSLocale currentLocale]; NSString *lang = [NSLocale preferredLanguages].firstObject ?: @"?";
+    NSArray *net = @[@[@"Wi-Fi", wifi ? [NSString stringWithFormat:@"Đang kết nối · %@", wifi] : @"Không có IP"], @[@"Dữ liệu di động", cell ? [NSString stringWithFormat:@"Có · %@", cell] : @"Không có"],
+        @[@"Ngôn ngữ", lang], @[@"Khu vực", [lc objectForKey:NSLocaleCountryCode] ?: @"?"], @[@"Múi giờ", [NSTimeZone localTimeZone].name], @[@"Giao diện", sc.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? @"Tối" : @"Sáng"]];
+    NSString *vn = bi[@"CFBundleShortVersionString"] ?: @"?", *bn = bi[@"CFBundleVersion"] ?: @"?";
+    NSArray *app = @[@[@"Ứng dụng", bi[@"CFBundleDisplayName"] ?: (bi[@"CFBundleName"] ?: @"?")], @[@"Phiên bản", [NSString stringWithFormat:@"%@ (%@)", vn, bn]], @[@"Bundle ID", [NSBundle mainBundle].bundleIdentifier ?: @"?"],
+        @[@"Mã tiến trình", [NSString stringWithFormat:@"%d", getpid()]], @[@"Tool", @"VideoStarTool 5.47.0"]];
+    NSString *dir = ImgDir(); NSFileManager *fm = [NSFileManager defaultManager]; NSUInteger np = 0, ni = 0; double pb = 0;
+    for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) { NSString *fp2 = [dir stringByAppendingPathComponent:f]; if ([f hasSuffix:@".preset"]) { np++; pb += [[fm attributesOfItemAtPath:fp2 error:nil] fileSize]; } else ni++; }
+    NSString *doc = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject; NSUInteger l1 = 0, l2 = 0;
+    for (int q = 0; q < 2; q++) { NSData *dd = [NSData dataWithContentsOfFile:[doc stringByAppendingPathComponent:q ? @"ngduong_lib2.json" : @"ngduong_lib.json"]]; id j = dd ? [NSJSONSerialization JSONObjectWithData:dd options:0 error:nil] : nil; if ([j isKindOfClass:[NSArray class]]) { if (q) l2 = [j count]; else l1 = [j count]; } }
+    NSArray *tool = @[@[@"Bộ code đã lưu", [NSString stringWithFormat:@"%lu + %lu", (unsigned long)l1, (unsigned long)l2]], @[@"Preset đệm", [NSString stringWithFormat:@"%lu (%@)", (unsigned long)np, NDBytes(pb)]], @[@"File ảnh tạm", [NSString stringWithFormat:@"%lu", (unsigned long)ni]],
+        @[@"Dung lượng Documents", gInfoDocSz ?: @"đang tính…"], @[@"Delay thao tác", [NSString stringWithFormat:@"%.2f giây", StepGap()]], @[@"Delay đổi Scene", [NSString stringWithFormat:@"%.1f giây", SceneGap()]]];
+    NSInteger ph = -1; Class pcl = NSClassFromString(@"PHPhotoLibrary"); if (pcl) ph = ((NSInteger (*)(id, SEL, NSInteger))objc_msgSend)((id)pcl, NSSelectorFromString(@"authorizationStatusForAccessLevel:"), 2);
+    NSArray *perm = @[@[@"Thư viện ảnh", ph < 0 ? @"?" : NDPerm(ph)], @[@"Camera", NDPerm([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo])], @[@"Micro", NDPerm([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio])]];
+    return @[@[@"THIẾT BỊ", dev], @[@"MÀN HÌNH · PIN", scr], @[@"BỘ NHỚ", mem], @[@"MẠNG · KHU VỰC", net], @[@"ỨNG DỤNG", app], @[@"DỮ LIỆU TOOL", tool], @[@"QUYỀN ĐÃ CẤP CHO APP", perm]];
+}
+static UIView *NDInfoCard(NSString *title, NSArray *rows, CGFloat *outH) {
+    CGFloat RH = 32, TH = 30, h = TH + rows.count * RH + 8; UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, h)];
+    v.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05]; v.layer.cornerRadius = 14; v.layer.borderWidth = 0.5; v.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.12].CGColor; v.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    UILabel *tl = [[UILabel alloc] initWithFrame:CGRectMake(14, 10, 260, 14)]; tl.text = title; tl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightSemibold]; tl.textColor = [UIColor colorWithWhite:1 alpha:0.4]; tl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    NSMutableAttributedString *as = [[NSMutableAttributedString alloc] initWithString:title attributes:@{NSKernAttributeName: @1.4, NSFontAttributeName: tl.font, NSForegroundColorAttributeName: tl.textColor}]; tl.attributedText = as; [v addSubview:tl];
+    for (NSUInteger i = 0; i < rows.count; i++) {
+        CGFloat y = TH + i * RH; UILabel *k = [[UILabel alloc] initWithFrame:CGRectMake(14, y, 120, RH)]; k.text = rows[i][0]; k.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular]; k.textColor = [UIColor colorWithWhite:1 alpha:0.5]; k.adjustsFontSizeToFitWidth = YES; k.minimumScaleFactor = 0.75; [v addSubview:k];
+        UILabel *x = [[UILabel alloc] initWithFrame:CGRectMake(138, y, 148, RH)]; x.text = rows[i][1]; x.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium]; x.textColor = [UIColor colorWithWhite:1 alpha:0.92]; x.textAlignment = NSTextAlignmentRight; x.adjustsFontSizeToFitWidth = YES; x.minimumScaleFactor = 0.55; x.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleLeftMargin; [v addSubview:x];
+        if (i + 1 < rows.count) { UIView *ln = [[UIView alloc] initWithFrame:CGRectMake(14, y + RH - 0.5, 272, 0.5)]; ln.backgroundColor = [UIColor colorWithWhite:1 alpha:0.07]; ln.autoresizingMask = UIViewAutoresizingFlexibleWidth; [v addSubview:ln]; }
+    }
+    if (outH) *outH = h; return v;
+}
+static void NDInfoCalcSize(void) {
+    gInfoDocSz = nil;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        unsigned long long t = 0; NSFileManager *fm = [NSFileManager defaultManager]; NSString *doc = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        NSDirectoryEnumerator *en = [fm enumeratorAtPath:doc]; for (NSString *f in en) { NSDictionary *a = en.fileAttributes; if ([a[NSFileType] isEqualToString:NSFileTypeRegular]) t += [a fileSize]; }
+        NSString *r = NDBytes((double)t);
+        dispatch_async(dispatch_get_main_queue(), ^{ gInfoDocSz = r; if (gPanel && [gPanelTitle isEqualToString:@"Thông tin"]) NDPanelRefresh(); });
+    });
+}
+static void NDInfoMenu(void) {
+    NDInfoCalcSize();
+    NDPanelOpen(@"Thông tin", @"MÁY · APP · BỘ NHỚ · QUYỀN", ^NSArray *{
+        NSArray *secs = NDInfoSections(); NSMutableArray *its = [NSMutableArray array];
+        for (NSArray *sct in secs) { CGFloat h = 0; UIView *v = NDInfoCard(sct[0], sct[1], &h); [its addObject:@{@"k": @"view", @"v": v, @"h": @(h)}]; }
+        [its addObject:NDR(@"Sao chép tất cả", 0, NO, YES, ^{ NSMutableString *o = [NSMutableString string]; for (NSArray *sct in NDInfoSections()) { [o appendFormat:@"[%@]\n", sct[0]]; for (NSArray *r in sct[1]) [o appendFormat:@"%@: %@\n", r[0], r[1]]; [o appendString:@"\n"]; } [UIPasteboard generalPasteboard].string = o; })];
+        [its addObject:NDR(@"Làm mới", 0, NO, YES, ^{ NDInfoCalcSize(); })];
+        [its addObject:NDR(@"Xong", 3, NO, NO, ^{ gMenuTab = 3; After(0.2, ^{ NDMenuShow(); }); })];
+        return @[@{@"items": its}];
+    });
+}
 static void NDMenuShow(void) {
     if (gPanel) { NDPanelClose(nil); return; }
     NDPanelOpen(NDNAME, @"Giữ 3 giây ở chỗ trống để mở lại", ^NSArray *{
@@ -1775,7 +1954,7 @@ static void NDMenuShow(void) {
             NDT(@"timer", @"Delay", @"Tốc độ thao tác", ^{ NDDelayMenu(); }),
             NDT(@"arrow.left.arrow.right", @"Delay đổi Scene", SceneGap() < 0.001 ? @"Đang: không chờ" : [NSString stringWithFormat:@"Đang: chờ %.1f giây", SceneGap()], ^{ NDSceneDelayMenu(); }),
             NDT(@"speaker.wave.2", @"Âm thanh", @"Tiếng click, nhập mp3, cắt đoạn", ^{ NDSoundMenu(); }),
-            NDT(@"photo", @"Ảnh nền", ArtSel() == 0 ? @"Đang: tắt" : (ArtSel() == 1 ? @"Đang: tự đổi theo tab" : [NSString stringWithFormat:@"Đang: ảnh %ld / 3, bấm để đổi", (long)ArtSel() - 1]), ^{ NSInteger n = (ArtSel() + 1) % 5; [[NSUserDefaults standardUserDefaults] setInteger:n forKey:@"nd.art"]; After(0.3, ^{ gMenuTab = 2; NDMenuShow(); }); }),
+            NDT(@"photo", @"Ảnh header", ({ NSInteger a = ArtSel(); a == 0 ? @"Đang: tắt" : (a == 1 ? @"Đang: tự đổi theo tab" : (a == 5 ? @"Đang: của bạn (ảnh / GIF / video)" : [NSString stringWithFormat:@"Đang: nhân vật %ld", (long)a - 1])); }), ^{ NDHeaderMenu(); }),
             NDT(@"cube", @"Lớp 3D", [[NSUserDefaults standardUserDefaults] boolForKey:@"nd.skip3d"] ? @"Đang: tự bỏ qua, không hỏi" : @"Đang: dừng hỏi khi gặp 3D", ^{ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; [u setBool:![u boolForKey:@"nd.skip3d"] forKey:@"nd.skip3d"]; After(0.3, ^{ NDMenuShow(); }); }),
             NDT(@"list.number", @"Khoảng code", ({ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; NSInteger lo = [u integerForKey:@"nd.rangeFrom"], hi = [u integerForKey:@"nd.rangeTo"]; (lo > 0 || hi > 0) ? [NSString stringWithFormat:@"Đang: chỉ nhập code %ld đến %@", (long)MAX(lo, 1), hi > 0 ? [NSString stringWithFormat:@"%ld", (long)hi] : @"cuối"] : @"Đang: nhập tất cả"; }), ^{
                 UITextField *f1 = [UITextField new], *f2 = [UITextField new]; NSUserDefaults *u = [NSUserDefaults standardUserDefaults];
@@ -1814,8 +1993,9 @@ static void NDMenuShow(void) {
                 Log([NSString stringWithFormat:@"[quét] %lu hàm\n%@", (unsigned long)total, out]);
                 NDPanelOpen(@"Đã quét", @"", ^NSArray *{ return @[@{@"items": @[@{@"k": @"text", @"t": [NSString stringWithFormat:@"Ghi %lu hàm vào Nhật ký. Mở Nhật ký, chép hết gửi cho mình.", (unsigned long)total]}, NDR(@"Xong", 2, NO, NO, ^{})]}]; });
             }),
-            NDT(@"doc.text", @"Nhật ký", @"Xem lỗi khi cần", ^{ ShowLogGlass(); })];
-        NSArray *grp = @[@[@0, @1, @2], @[@8, @9, @10], @[@3, @4, @5, @6, @7], @[@11]];
+            NDT(@"doc.text", @"Nhật ký", @"Xem lỗi khi cần", ^{ ShowLogGlass(); }),
+            NDT(@"info.circle", @"Thông tin", @"Máy, app, bộ nhớ, pin, quyền", ^{ NDInfoMenu(); })];
+        NSArray *grp = @[@[@0, @1, @2], @[@8, @9, @10], @[@3, @4, @5, @6, @7], @[@12, @11]];
         NSMutableArray *acts = [NSMutableArray array];
         for (NSInteger q = 0; q < 4; q++) { NSInteger qq = q; [acts addObject:[^{ gMenuTab = qq; } copy]]; }
         NSMutableArray *its = [NSMutableArray array];
