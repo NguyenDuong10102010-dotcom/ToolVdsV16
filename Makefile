@@ -13,7 +13,7 @@ include $(THEOS)/makefiles/common.mk
 LIBRARY_NAME = ngduong
 ngduong_FILES = Tweak.m
 ngduong_CFLAGS = -Wno-unguarded-availability-new -Wno-error -ferror-limit=0 -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
-ngduong_FRAMEWORKS = CoreMotion AudioToolbox UIKit Foundation PhotosUI AVFoundation CoreImage QuartzCore CoreGraphics Security CoreText ImageIO
+ngduong_FRAMEWORKS = CoreMotion AudioToolbox UIKit Foundation PhotosUI AVFoundation CoreImage QuartzCore CoreGraphics ImageIO Security
 # @rpath: các trình ký inject dylib rồi tự sửa đường dẫn; KHÔNG dùng /usr/lib hay /Library/MobileSubstrate
 ngduong_INSTALL_PATH = @rpath
 ngduong_LDFLAGS = -Wl,-install_name,@rpath/ngduong.dylib
