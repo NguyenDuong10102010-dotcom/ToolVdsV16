@@ -1459,7 +1459,7 @@ static UIView *HBgView(CGSize sz) {
     UIView *h = [[UIView alloc] initWithFrame:CGRectMake(0, 0, sz.width, sz.height)]; h.userInteractionEnabled = NO;
     h.backgroundColor = [UIColor colorWithRed:0.04 green:0.04 blue:0.05 alpha:0.98];
     UIImage *bgi = ArtImg(NO);
-    if (bgi) { UIImageView *bv = [[UIImageView alloc] initWithImage:bgi]; bv.frame = CGRectInset(h.bounds, -18, -18); gBgIV = bv; bv.contentMode = UIViewContentModeScaleAspectFill; bv.clipsToBounds = YES; bv.alpha = 0.20; [h addSubview:bv]; }
+    if (bgi) { UIImageView *bv = [[UIImageView alloc] initWithImage:bgi]; bv.frame = CGRectInset(h.bounds, -18, -18); gBgIV = bv; bv.contentMode = UIViewContentModeScaleAspectFill; bv.clipsToBounds = YES; bv.alpha = 0.13; [h addSubview:bv]; }
     CAGradientLayer *g1 = [CAGradientLayer layer]; g1.frame = h.bounds; g1.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.10].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.0].CGColor]; g1.startPoint = CGPointMake(0.9, 0); g1.endPoint = CGPointMake(0.3, 0.45); [h.layer addSublayer:g1];
     UILabel *st = [[UILabel alloc] initWithFrame:CGRectMake(14, 10, 20, 20)]; st.text = @"✦"; st.textColor = [UIColor colorWithWhite:1 alpha:0.7]; st.font = [UIFont systemFontOfSize:14]; [h addSubview:st];
     return h;
@@ -1516,7 +1516,7 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     UIView *root = [[UIView alloc] initWithFrame:w.bounds]; root.tag = 0x4E50; root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     UIView *dim = [[UIView alloc] initWithFrame:root.bounds]; dim.tag = 0x4E51; dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.5]; dim.alpha = anim ? 0 : 1;
     [dim addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:[NDPanelH class] action:@selector(dim:)]]; [root addSubview:dim];
-    UIView *ct = [[UIView alloc] initWithFrame:CGRectMake(0, 0, PW, 10)]; CGFloat y = 4;
+    UIView *ct = [[UIView alloc] initWithFrame:CGRectMake(0, 0, PW, 10)]; CGFloat y = 4; int tileN = 0;
     for (NSDictionary *sec in gPanelBuild()) {
         for (NSDictionary *it in sec[@"items"]) {
             NSString *k = it[@"k"]; NSInteger idx = (NSInteger)gPanelItems.count;
@@ -1532,24 +1532,16 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
                     [tb addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [bar addSubview:tb];
                 }
                 [ct addSubview:bar]; y += 52;
-            } else if ([k isEqualToString:@"tile"]) {   // hàng chức năng kính mờ: icon + tên + mô tả + mũi tên
-                CGFloat RH = 62; NSString *desc = it[@"d"];
-                UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(IN, y, CW, RH); b.tag = 0x6000 + idx; [gPanelItems addObject:it];
-                b.layer.cornerRadius = 18; b.layer.borderWidth = 0.5; b.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
-                CAGradientLayer *gg = [CAGradientLayer layer]; gg.frame = b.bounds; gg.cornerRadius = 18; gg.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.10].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.03].CGColor]; [b.layer addSublayer:gg];
-                if (ArtSel() != 0 && RowArt(idx + gMenuTab)) {   // nhân vật nằm bên phải hàng, mờ dần sang trái
-                    b.clipsToBounds = YES;
-                    UIImageView *ra = [[UIImageView alloc] initWithImage:RowArt(idx + gMenuTab)]; ra.frame = CGRectMake(CW * 0.34, 0, CW * 0.66, RH); ra.contentMode = UIViewContentModeScaleAspectFill; ra.clipsToBounds = YES; ra.alpha = 0.62; ra.userInteractionEnabled = NO;
-                    CAGradientLayer *rm = [CAGradientLayer layer]; rm.frame = ra.bounds; rm.colors = @[(id)[UIColor colorWithWhite:0 alpha:0].CGColor, (id)[UIColor colorWithWhite:0 alpha:1].CGColor]; rm.locations = @[@0, @0.7]; rm.startPoint = CGPointMake(0, 0.5); rm.endPoint = CGPointMake(1, 0.5); ra.layer.mask = rm; [b addSubview:ra];
-                }
-                UIImageSymbolConfiguration *ic2 = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightRegular];
-                UIImageView *iv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:it[@"i"] withConfiguration:ic2]]; iv.tintColor = [UIColor colorWithWhite:1 alpha:0.92]; iv.contentMode = UIViewContentModeCenter; iv.frame = CGRectMake(12, 0, 34, RH); iv.userInteractionEnabled = NO; [b addSubview:iv];
-                CGFloat tx = 56, tw3 = CW - tx - 34;
-                UILabel *tl = HLbl(it[@"t"], HF(15.5, UIFontWeightSemibold), wh, 0.1, NSTextAlignmentLeft, CGRectMake(tx, desc.length ? 11 : 0, tw3, desc.length ? 21 : RH)); tl.userInteractionEnabled = NO; tl.adjustsFontSizeToFitWidth = YES; tl.minimumScaleFactor = 0.8; [b addSubview:tl];
-                if (desc.length) { UILabel *dl = HLbl(desc, HF(11.5, UIFontWeightRegular), gr, 0.1, NSTextAlignmentLeft, CGRectMake(tx, 33, tw3, 16)); dl.userInteractionEnabled = NO; dl.adjustsFontSizeToFitWidth = YES; dl.minimumScaleFactor = 0.8; [b addSubview:dl]; }
-                UIImageSymbolConfiguration *cc = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightMedium];
-                UIImageView *cv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right" withConfiguration:cc]]; cv.tintColor = [UIColor colorWithWhite:1 alpha:0.35]; cv.contentMode = UIViewContentModeCenter; cv.frame = CGRectMake(CW - 28, 0, 20, RH); cv.userInteractionEnabled = NO; [b addSubview:cv];
-                [b addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [ct addSubview:b]; y += RH + 8;
+            } else if ([k isEqualToString:@"tile"]) {   // nút viên thuốc: tên giữa, mô tả nhỏ dưới; nút đầu nền trắng
+                BOOL prim = (tileN++ == 0); CGFloat RH = 58; NSString *desc = it[@"d"];
+                UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(IN, y + 2, CW, RH); b.tag = 0x6000 + idx; [gPanelItems addObject:it];
+                b.layer.cornerRadius = RH / 2;
+                UIColor *tc = prim ? [UIColor colorWithWhite:0.05 alpha:1] : wh, *dc = prim ? [UIColor colorWithWhite:0.05 alpha:0.55] : gr;
+                if (prim) { b.backgroundColor = [UIColor colorWithWhite:0.96 alpha:1]; }
+                else { b.backgroundColor = [UIColor colorWithWhite:1 alpha:0.07]; b.layer.borderWidth = 0.5; b.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor; }
+                UILabel *tl = HLbl(it[@"t"], HF(16.5, UIFontWeightSemibold), tc, 0.4, NSTextAlignmentCenter, CGRectMake(20, desc.length ? 9 : 0, CW - 40, desc.length ? 24 : RH)); tl.userInteractionEnabled = NO; tl.adjustsFontSizeToFitWidth = YES; tl.minimumScaleFactor = 0.8; [b addSubview:tl];
+                if (desc.length) { UILabel *dl = HLbl(desc, HF(11.5, UIFontWeightRegular), dc, 0.2, NSTextAlignmentCenter, CGRectMake(20, 33, CW - 40, 16)); dl.userInteractionEnabled = NO; dl.adjustsFontSizeToFitWidth = YES; dl.minimumScaleFactor = 0.8; [b addSubview:dl]; }
+                [b addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [ct addSubview:b]; y += RH + 10;
             } else if ([k isEqualToString:@"view"]) {   // khối giao diện tự vẽ (ví dụ sóng âm)
                 UIView *vv = it[@"v"]; CGFloat vh = [it[@"h"] doubleValue]; [vv removeFromSuperview]; vv.frame = CGRectMake(IN, y + 2, CW, vh); [ct addSubview:vv]; y += vh + 10;
             } else if ([k isEqualToString:@"text"]) {
@@ -1584,17 +1576,12 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     UIView *cl = [[UIView alloc] initWithFrame:card.bounds]; cl.layer.cornerRadius = 26; cl.clipsToBounds = YES; cl.layer.borderWidth = 0.5; cl.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.14].CGColor; [card addSubview:cl];
     [cl addSubview:HBgView(card.bounds.size)];
     if (isMainP) {   // ảnh nhân vật ở đầu thẻ, mờ dần xuống dưới
-        UIView *av = [[UIView alloc] initWithFrame:CGRectMake(0, 0, PW, artH)]; av.clipsToBounds = YES; av.alpha = 0.95;
+        UIView *av = [[UIView alloc] initWithFrame:CGRectMake(0, 0, PW, artH)]; av.clipsToBounds = YES; av.alpha = 0.82;
         UIImageView *aiv = [[UIImageView alloc] initWithImage:HeadArt()]; aiv.frame = CGRectInset(av.bounds, -16, -12); aiv.contentMode = UIViewContentModeScaleAspectFill; aiv.clipsToBounds = YES; [av addSubview:aiv]; gArtIV = aiv;
         CAGradientLayer *mk = [CAGradientLayer layer]; mk.frame = av.bounds; mk.colors = @[(id)[UIColor colorWithWhite:0 alpha:1].CGColor, (id)[UIColor colorWithWhite:0 alpha:1].CGColor, (id)[UIColor colorWithWhite:0 alpha:0].CGColor]; mk.locations = @[@0, @0.45, @1]; av.layer.mask = mk; [cl addSubview:av];
     }
-    if (isMainP) {   // hạt sáng nhỏ trôi lên trên ảnh
-        UIGraphicsBeginImageContextWithOptions(CGSizeMake(8, 8), NO, 0); CGContextRef cx = UIGraphicsGetCurrentContext(); CGContextSetFillColorWithColor(cx, UIColor.whiteColor.CGColor); CGContextFillEllipseInRect(cx, CGRectMake(1, 1, 6, 6)); UIImage *dot = UIGraphicsGetImageFromCurrentImageContext(); UIGraphicsEndImageContext();
-        CAEmitterCell *ec = [CAEmitterCell emitterCell]; ec.contents = (id)dot.CGImage; ec.birthRate = 4; ec.lifetime = 4.5; ec.velocity = 14; ec.velocityRange = 8; ec.emissionLongitude = -M_PI_2; ec.emissionRange = 0.6; ec.scale = 0.28; ec.scaleRange = 0.2; ec.alphaSpeed = -0.2; ec.color = [UIColor colorWithWhite:1 alpha:0.7].CGColor;
-        CAEmitterLayer *em = [CAEmitterLayer layer]; em.frame = CGRectMake(0, 0, PW, artH + 30); em.emitterShape = kCAEmitterLayerLine; em.emitterPosition = CGPointMake(PW / 2, artH + 20); em.emitterSize = CGSizeMake(PW, 1); em.emitterCells = @[ec]; [cl.layer addSublayer:em];
-    }
     { NSString *tt0 = gPanelTitle ?: NDNAME; BOOL isMain = [tt0 isEqualToString:NDNAME]; UIFont *gf = [UIFont fontWithName:@"Georgia-Italic" size:isMain ? 22 : 19] ?: HF(19, UIFontWeightSemibold);
-      UILabel *hl2 = HLbl(isMain ? [@"♛  " stringByAppendingString:tt0] : tt0, gf, wh, 0.8, NSTextAlignmentCenter, CGRectMake(40, isMainP ? 98 : 20, PW - 80, 26)); hl2.adjustsFontSizeToFitWidth = YES; hl2.minimumScaleFactor = 0.7; [cl addSubview:hl2]; }
+      UILabel *hl2 = HLbl(tt0, gf, wh, 0.8, NSTextAlignmentCenter, CGRectMake(40, isMainP ? 98 : 20, PW - 80, 26)); hl2.adjustsFontSizeToFitWidth = YES; hl2.minimumScaleFactor = 0.7; [cl addSubview:hl2]; }
     if (gPanelSub.length) [cl addSubview:HLbl(gPanelSub, HF(10.5, UIFontWeightMedium), [UIColor colorWithWhite:1 alpha:0.38], 1.2, NSTextAlignmentCenter, CGRectMake(16, isMainP ? 127 : 47, PW - 32, 14))];
     UIView *hr = [[UIView alloc] initWithFrame:CGRectMake(IN + 4, HH - 8, PW - 2 * IN - 8, 0.5)]; hr.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1]; [cl addSubview:hr];
     [cl addSubview:HLbl(@"✦  CRE · ZYPAIN  ✦", HF(10, UIFontWeightMedium), [UIColor colorWithWhite:1 alpha:0.28], 2.0, NSTextAlignmentCenter, CGRectMake(0, CH - 26, PW, 14))];
@@ -1604,16 +1591,13 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     UIScrollView *sc = [[UIScrollView alloc] initWithFrame:CGRectMake(0, HH, PW, CHs)]; sc.tag = 0x4E53; sc.showsVerticalScrollIndicator = NO; sc.alwaysBounceVertical = NO; sc.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     sc.contentSize = CGSizeMake(PW, contentH); [sc addSubview:ct]; [cl addSubview:sc];
     sc.contentOffset = CGPointMake(0, MIN(keepOff, MAX(0, contentH - CHs)));
-    [root addSubview:card]; [w addSubview:root]; gPanel = root; gTiltView = cl; if (gArtIV || gBgIV) NDTiltStart();
+    [root addSubview:card]; [w addSubview:root]; gPanel = root; gTiltView = cl;
     __weak UIView *wc = card; CGFloat baseY = card.frame.origin.y;
     gKbObs = [[NSNotificationCenter defaultCenter] addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n) {
         UIView *c = wc; if (!c) return; CGRect kf = [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue]; CGFloat want = 0;
         if (kf.origin.y < H0 - 1) { want = MIN(0, kf.origin.y - 12 - (baseY + c.bounds.size.height)); if (baseY + want < safeT) want = safeT - baseY; }
         [UIView animateWithDuration:0.25 animations:^{ c.transform = CGAffineTransformMakeTranslation(0, want); }];
     }];
-    if (anim) {   // các hàng trượt vào lần lượt
-        NSInteger qi = 0; for (UIView *sv in ct.subviews) { sv.alpha = 0; sv.transform = CGAffineTransformMakeTranslation(0, 16); [UIView animateWithDuration:0.45 delay:0.12 + 0.05 * (qi++) usingSpringWithDamping:0.85 initialSpringVelocity:0 options:0 animations:^{ sv.alpha = 1; sv.transform = CGAffineTransformIdentity; } completion:nil]; }
-    }
     if (anim) {
         card.alpha = 0; card.transform = CGAffineTransformMakeScale(0.96, 0.96);
         [UIView animateWithDuration:0.24 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{ card.alpha = 1; card.transform = CGAffineTransformIdentity; dim.alpha = 1; } completion:nil];
@@ -1978,7 +1962,7 @@ static UIView *HoloStar(CGFloat S, BOOL glass);
 static UIView *BowIcon(CGFloat S) {
     UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, S, S)]; v.userInteractionEnabled = NO;
     v.backgroundColor = UIColor.clearColor;   // chỉ có cái nơ, không nền tròn
-    v.layer.shadowColor = [UIColor colorWithRed:0.75 green:0.70 blue:1 alpha:1].CGColor; v.layer.shadowOpacity = 0.4; v.layer.shadowRadius = 9; v.layer.shadowOffset = CGSizeZero;
+    v.layer.shadowColor = UIColor.whiteColor.CGColor; v.layer.shadowOpacity = 0.3; v.layer.shadowRadius = 5; v.layer.shadowOffset = CGSizeZero;
     CGPoint c = CGPointMake(S / 2, S / 2 - S * 0.04);
     UIBezierPath *p = [UIBezierPath bezierPath];
     for (int sd = -1; sd <= 1; sd += 2) {
@@ -1996,15 +1980,7 @@ static UIView *BowIcon(CGFloat S) {
         [p appendPath:t];
     }
     [p appendPath:[UIBezierPath bezierPathWithRoundedRect:CGRectMake(c.x - S * 0.065, c.y - S * 0.08, S * 0.13, S * 0.16) cornerRadius:S * 0.05]];
-    CAGradientLayer *gr = [CAGradientLayer layer]; gr.frame = v.bounds; gr.colors = @[(id)[UIColor colorWithRed:0.30 green:0.24 blue:0.46 alpha:1].CGColor, (id)[UIColor colorWithRed:0.07 green:0.06 blue:0.12 alpha:1].CGColor, (id)[UIColor colorWithWhite:0.02 alpha:1].CGColor]; gr.locations = @[@0, @0.5, @1]; gr.startPoint = CGPointMake(0.2, 0); gr.endPoint = CGPointMake(0.8, 1);
-    CAShapeLayer *mk = [CAShapeLayer layer]; mk.frame = v.bounds; mk.path = p.CGPath; mk.fillColor = UIColor.blackColor.CGColor; gr.mask = mk; [v.layer addSublayer:gr];
-    CAGradientLayer *gl = [CAGradientLayer layer]; gl.frame = v.bounds; gl.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.42].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor]; gl.locations = @[@0, @0.5]; gl.startPoint = CGPointMake(0.3, 0.2); gl.endPoint = CGPointMake(0.5, 0.65);
-    CAShapeLayer *mk2 = [CAShapeLayer layer]; mk2.frame = v.bounds; mk2.path = p.CGPath; mk2.fillColor = UIColor.blackColor.CGColor; gl.mask = mk2; [v.layer addSublayer:gl];
-    CAShapeLayer *bw = [CAShapeLayer layer]; bw.frame = v.bounds; bw.path = p.CGPath; bw.fillColor = nil; bw.strokeColor = [UIColor colorWithWhite:1 alpha:0.85].CGColor; bw.lineWidth = 1.0; bw.lineJoin = kCALineJoinRound; [v.layer addSublayer:bw];
-    UILabel *sp = [[UILabel alloc] initWithFrame:CGRectMake(S * 0.66, S * 0.04, S * 0.3, S * 0.3)]; sp.text = @"✦"; sp.textColor = UIColor.whiteColor; sp.font = [UIFont systemFontOfSize:S * 0.22]; sp.textAlignment = NSTextAlignmentCenter; sp.userInteractionEnabled = NO; [v addSubview:sp];
-    CABasicAnimation *tw = [CABasicAnimation animationWithKeyPath:@"opacity"]; tw.fromValue = @0.15; tw.toValue = @1; tw.duration = 1.3; tw.autoreverses = YES; tw.repeatCount = HUGE_VALF; [sp.layer addAnimation:tw forKey:@"t"];
-    CABasicAnimation *fl = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"]; fl.fromValue = @-2; fl.toValue = @2; fl.duration = 2.2; fl.autoreverses = YES; fl.repeatCount = HUGE_VALF; fl.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]; [v.layer addAnimation:fl forKey:@"f"];
-    CABasicAnimation *gw = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"]; gw.fromValue = @0.2; gw.toValue = @0.7; gw.duration = 1.8; gw.autoreverses = YES; gw.repeatCount = HUGE_VALF; [v.layer addAnimation:gw forKey:@"g"];
+    CAShapeLayer *bw = [CAShapeLayer layer]; bw.frame = v.bounds; bw.path = p.CGPath; bw.fillColor = [UIColor colorWithWhite:0.05 alpha:1].CGColor; bw.strokeColor = [UIColor colorWithWhite:1 alpha:0.75].CGColor; bw.lineWidth = 0.9; bw.lineJoin = kCALineJoinRound; [v.layer addSublayer:bw];
     return v;
 }
 static UIView *VoltFabFace(CGFloat S) { return BowIcon(S); }
