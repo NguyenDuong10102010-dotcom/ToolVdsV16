@@ -27,6 +27,7 @@
 #import <Security/Security.h>
 #import <mach/mach.h>
 #import <sys/sysctl.h>
+#import <sys/utsname.h>
 #import <ifaddrs.h>
 #import <arpa/inet.h>
 #import <net/if.h>
