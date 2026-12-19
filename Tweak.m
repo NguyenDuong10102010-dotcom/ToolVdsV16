@@ -1714,7 +1714,7 @@ static void NDSheetFromAlert(UIAlertController *ac) {
 static NSDictionary *NDT(NSString *sym, NSString *t, NSString *d, void (^a)(void)) { return @{@"k": @"tile", @"i": sym ?: @"circle", @"t": t ?: @"", @"d": d ?: @"", @"a": [a copy] ?: [^{} copy]}; }
 static NSDictionary *NDR(NSString *t, int st, BOOL chk, BOOL keep, void (^a)(void)) { return @{@"k": @"row", @"t": t ?: @"", @"st": @(st), @"chk": @(chk), @"keep": @(keep), @"a": [a copy] ?: [^{} copy]}; }
 static void NDSceneDelayMenu(void) {
-    NDPanelOpen(@"Delay đổi Scene", @"THỜI GIAN CHỜ TRƯỚC KHI CHUYỂN SANG SCENE KẾ", ^NSArray *{
+    NDPanelOpen(@"Delay Scene", @"THỜI GIAN CHỜ TRƯỚC KHI CHUYỂN SANG SCENE KẾ", ^NSArray *{
         NSMutableArray *rows = [NSMutableArray array]; double cur = SceneGap(); static const double vals[7] = {0, 0.1, 0.3, 0.5, 1.0, 2.0, 3.0};
         for (int k = 0; k < 7; k++) { double v = vals[k]; [rows addObject:NDR(v < 0.001 ? @"Không chờ" : [NSString stringWithFormat:@"%.1f giây", v], 0, fabs(v - cur) < 0.001, YES, ^{ [[NSUserDefaults standardUserDefaults] setDouble:v forKey:@"nd.scenedelay"]; })]; }
         [rows addObject:NDR(@"Xong", 2, NO, NO, ^{})];
@@ -1857,7 +1857,7 @@ static void NDPerfApply(void) {
     for (UIScene *sc in [UIApplication sharedApplication].connectedScenes) if ([sc isKindOfClass:[UIWindowScene class]]) for (UIWindow *w in ((UIWindowScene *)sc).windows) if (fabsf(w.layer.speed - sp) > 0.01) w.layer.speed = sp;
 }
 static void NDPerfMenu(void) {
-    NDPanelOpen(@"Tối ưu hiệu năng", @"GIẢM GIẬT · DỌN BỘ NHỚ", ^NSArray *{
+    NDPanelOpen(@"Tối ưu", @"GIẢM GIẬT · DỌN BỘ NHỚ", ^NSArray *{
         NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; double sp = NDPerfSpeed(); BOOL au = NDPerfAuto();
         NSMutableArray *its = [NSMutableArray array];
         [its addObject:@{@"k": @"text", @"t": [NSString stringWithFormat:@"RAM app còn dùng được: %.0f MB. Tăng tốc hiệu ứng làm các chuyển cảnh của app chạy nhanh hơn. FPS tối đa do phần cứng quyết định, tool không thể vượt.", os_proc_available_memory() / 1048576.0]}];
@@ -2062,7 +2062,7 @@ static void NDMenuPanel(NSInteger sec) {
             NDT(@"photo.on.rectangle", @"Thay media", @"Thay ảnh hoặc video vào layer", ^{ StartReplace(); }),
             NDT(@"books.vertical", @"Thư viện", @"Các bộ code đã lưu", ^{ LibOpenKind(0); }),
             NDT(@"timer", @"Delay", @"Tốc độ thao tác", ^{ NDDelayMenu(); }),
-            NDT(@"arrow.left.arrow.right", @"Delay đổi Scene", SceneGap() < 0.001 ? @"Đang: không chờ" : [NSString stringWithFormat:@"Đang: chờ %.1f giây", SceneGap()], ^{ NDSceneDelayMenu(); }),
+            NDT(@"arrow.left.arrow.right", @"Delay Scene", SceneGap() < 0.001 ? @"Đang: không chờ" : [NSString stringWithFormat:@"Đang: chờ %.1f giây", SceneGap()], ^{ NDSceneDelayMenu(); }),
             NDT(@"speaker.wave.2", @"Âm thanh", @"Tiếng click, nhập mp3, cắt đoạn", ^{ NDSoundMenu(); }),
             NDT(@"photo", @"Ảnh header", ({ NSInteger a = ArtSel(); a == 0 ? @"Đang: tắt" : (a == 1 ? @"Đang: tự đổi theo tab" : (a == 5 ? @"Đang: của bạn (ảnh / GIF / video)" : [NSString stringWithFormat:@"Đang: nhân vật %ld", (long)a - 1])); }), ^{ NDHeaderMenu(); }),
             NDT(@"cube", @"Lớp 3D", [[NSUserDefaults standardUserDefaults] boolForKey:@"nd.skip3d"] ? @"Đang: tự bỏ qua, không hỏi" : @"Đang: dừng hỏi khi gặp 3D", ^{ NSUserDefaults *u = [NSUserDefaults standardUserDefaults]; [u setBool:![u boolForKey:@"nd.skip3d"] forKey:@"nd.skip3d"]; After(0.3, ^{ NDMenuBack(); }); }),
@@ -2078,13 +2078,13 @@ static void NDMenuPanel(NSInteger sec) {
                         NDR(@"Nhập tất cả", 3, NO, NO, ^{ [u setInteger:0 forKey:@"nd.rangeFrom"]; [u setInteger:0 forKey:@"nd.rangeTo"]; })]}];
                 });
             }),
-            NDT(@"trash", @"Xóa bộ nhớ đệm", @"Xóa preset đã lưu, tải lại khi nhập", ^{
+            NDT(@"trash", @"Xóa đệm", @"Xóa preset đã lưu, tải lại khi nhập", ^{
                 NSFileManager *fm = [NSFileManager defaultManager]; NSString *dir = ImgDir(); NSUInteger n = 0;
                 for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) if ([f hasSuffix:@".preset"]) { [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil]; n++; }
                 [gDataCache removeAllObjects]; Log([NSString stringWithFormat:@"[cache] đã xóa %lu preset", (unsigned long)n]);
                 NDPanelOpen(@"Đã xóa", @"", ^NSArray *{ return @[@{@"items": @[@{@"k": @"text", @"t": [NSString stringWithFormat:@"Đã xóa %lu preset trong bộ nhớ đệm.", (unsigned long)n]}, NDR(@"Xong", 2, NO, NO, ^{})]}]; });
             }),
-            NDT(@"scope", @"Quét hàm app", @"Ghi tên hàm vào Nhật ký để làm thêm", ^{
+            NDT(@"scope", @"Quét hàm", @"Ghi tên hàm vào Nhật ký để làm thêm", ^{
                 NSMutableString *out = [NSMutableString string]; NSUInteger total = 0;
                 NSArray *cls = @[@"MultiLayerWizEffectVC", @"MultiLayerEngine", @"ProjectFileManager", @"VideoReviewEditVC", @"MultiLayerNavController", @"QRCodeManager"];
                 NSArray *keys = @[@"clear", @"merge", @"combine", @"loop", @"clip", @"scene", @"delete", @"remove", @"reset", @"layer", @"preview", @"scaling", @"overwrite"];
@@ -2105,12 +2105,12 @@ static void NDMenuPanel(NSInteger sec) {
             }),
             NDT(@"doc.text", @"Nhật ký", @"Xem lỗi khi cần", ^{ ShowLogGlass(); }),
             NDT(@"info.circle", @"Thông tin", @"Máy, app, bộ nhớ, pin, quyền", ^{ NDInfoMenu(); }),
-            NDT(@"repeat", @"1 code nhiều Scene", @"Cùng 1 code cho cả khoảng Scene", ^{ RepeatBegin(); }),
-            NDT(@"square.stack.3d.up", @"Nhiều code vào 1 Scene", @"Chọn nhiều ảnh QR, nhập nối tiếp", ^{ PresentPicker(30, 5, YES); }),
+            NDT(@"repeat", @"Code lặp", @"Cùng 1 code cho cả khoảng Scene", ^{ RepeatBegin(); }),
+            NDT(@"square.stack.3d.up", @"Nhiều code", @"Chọn nhiều ảnh QR, nhập nối tiếp", ^{ PresentPicker(30, 5, YES); }),
             NDT(@"tray.full", @"Code lẻ", @"Kho code dùng cho Nhập 1 code", ^{ LibOpenKind(1); }),
             NDT(@"1.circle", @"Nhập 1 code", @"Lấy 1 code từ Code lẻ vào Scene đang mở", ^{ LibSingleOpen(); }),
             NDT(@"heart.fill", @"Biểu tượng nút", ({ NSInteger fk = FabSel(); fk == 4 ? @"Đang: nhân vật nổi" : fk == 0 ? @"Đang: thiên thần đen đỏ" : (fk == 1 ? @"Đang: tim cánh dơi tím hồng" : (fk == 2 ? @"Đang: tim cánh dơi, thánh giá" : @"Đang: tim đen")); }), ^{ [[NSUserDefaults standardUserDefaults] setInteger:(FabSel() + 1) % 5 forKey:@"nd.fab"]; NDFabRefresh(); After(0.3, ^{ gMenuTab = 2; NDMenuBack(); }); }),
-            NDT(@"bolt.fill", @"Tối ưu hiệu năng", ({ double ps = NDPerfSpeed(); ps < 1.01 ? @"Đang: mặc định" : [NSString stringWithFormat:@"Đang: hiệu ứng %.1fx", ps]; }), ^{ NDPerfMenu(); })];
+            NDT(@"bolt.fill", @"Tối ưu", ({ double ps = NDPerfSpeed(); ps < 1.01 ? @"Đang: mặc định" : [NSString stringWithFormat:@"Đang: hiệu ứng %.1fx", ps]; }), ^{ NDPerfMenu(); })];
         NSArray *secs = @[@[@"NHẬP CODE", @[@0, @13, @14, @1]], @[@"KHO", @[@2, @15, @16]], @[@"CÔNG CỤ", @[@18, @8, @9, @10]], @[@"CÀI ĐẶT", @[@3, @4, @5, @6, @17, @7]], @[@"KHÁC", @[@12, @11]]];
         NSMutableArray *its = [NSMutableArray array];
         NSInteger sci = -1; for (NSArray *sc2 in secs) { sci++; if (sec >= 0 && sci != sec) continue; if (sec < 0 || secs.count > 1) [its addObject:@{@"k": @"sec", @"t": sc2[0]}]; for (NSNumber *n in sc2[1]) if (n.integerValue < (NSInteger)all.count) [its addObject:all[n.integerValue]]; }
@@ -2174,7 +2174,7 @@ static void NDFanOpen(void) {
         @[@"slider.horizontal.3", @"Cài đặt", [^{ NDMenuPanel(3); } copy]],
         @[@"ellipsis", @"Khác", [^{ NDMenuPanel(4); } copy]]];
     gFanActs = [NSMutableArray array];
-    BOOL right = fc.x < W0 / 2, down = fc.y < H0 * 0.42; CGFloat R = 150, IS = 44, span = M_PI / 2; NSInteger N = (NSInteger)spec.count;
+    BOOL right = fc.x < W0 / 2, down = fc.y < H0 * 0.42; CGFloat R = 172, IS = 42, span = M_PI * 0.54; NSInteger N = (NSInteger)spec.count;
     NSMutableArray *btns = [NSMutableArray array], *lbls = [NSMutableArray array];
     for (NSInteger i = 0; i < N; i++) {
         double th = -M_PI / 2 + span * i / (N - 1); if (down) th = -th; if (!right) th = M_PI - th;
@@ -2189,10 +2189,10 @@ static void NDFanOpen(void) {
         iv.tintColor = [UIColor colorWithWhite:1 alpha:0.95]; iv.contentMode = UIViewContentModeCenter; iv.frame = b.bounds; iv.userInteractionEnabled = NO; [b addSubview:iv];
         [b addTarget:[NDFanH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
         [root addSubview:b]; [btns addObject:b];
-        UILabel *lb = HLbl(spec[i][1], [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium], [UIColor colorWithWhite:1 alpha:0.92], 0.1, NSTextAlignmentCenter, CGRectZero);
-        [lb sizeToFit]; CGFloat lw = lb.bounds.size.width + 18, lh = 24;
-        CGFloat lx = right ? px + IS / 2 + 6 : px - IS / 2 - 6 - lw;
-        lb.frame = CGRectMake(lx, py - lh / 2, lw, lh); lb.tag = 0x4E65; lb.backgroundColor = [UIColor colorWithWhite:0 alpha:0.6]; lb.layer.cornerRadius = 12; lb.clipsToBounds = YES; lb.userInteractionEnabled = NO; lb.alpha = 0;
+        UILabel *lb = HLbl(spec[i][1], [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold], [UIColor colorWithWhite:1 alpha:0.95], 0, NSTextAlignmentCenter, CGRectZero);
+        [lb sizeToFit]; CGFloat lw = lb.bounds.size.width + 6;
+        lb.frame = CGRectMake(px - lw / 2, py + IS / 2 + 3, lw, 14); lb.tag = 0x4E65; lb.userInteractionEnabled = NO; lb.alpha = 0;
+        lb.layer.shadowColor = UIColor.blackColor.CGColor; lb.layer.shadowRadius = 3; lb.layer.shadowOpacity = 1; lb.layer.shadowOffset = CGSizeZero;
         [root addSubview:lb]; [lbls addObject:lb];
     }
     [w addSubview:root]; gFan = root; if (fab.superview == w) [w bringSubviewToFront:fab];
@@ -3186,7 +3186,7 @@ static void SinglePicked(NSArray *imgs) {
 @property (nonatomic, assign) CFAbsoluteTime t0;
 @property (nonatomic, strong) NSMutableArray *okList, *failList, *mediaOK, *outList, *outCodes;
 @property (nonatomic, strong) NSArray *media;
-@property (nonatomic, assign) BOOL appPick, capturing;
+@property (nonatomic, assign) BOOL appPick, capturing; @property (nonatomic, assign) long long asked;
 @end
 @implementation NDBulk
 @end
@@ -3428,6 +3428,18 @@ static int gOrderFix;
 static void BulkStep(NDBulk *c, long long i) {
     if (i >= c.n) { BulkFinish(c, nil); return; }
     if (gBulkCancel) { BulkFinish(c, @"Đã dừng theo yêu cầu."); return; }
+    // Nhiều code vào 1 Scene: trước mỗi code hỏi chọn nội dung, xong code này mới hỏi code kế
+    if (c.same && c.asked != i + 1) {
+        c.asked = i + 1; CoverShow(NO); SetProg(nil); [UIView setAnimationsEnabled:YES];
+        NSString *ttl = [NSString stringWithFormat:@"Code %lld/%lld", i + 1, c.n];
+        ChoicePopup(ttl, [NSString stringWithFormat:@"Chọn nội dung thay cho code này:\n%@", c.codes[(NSUInteger)i]], @[@"Chọn trong Video Star", @"Giữ nguyên", @"Dừng"], ^(NSInteger k) {
+            if (k == 2) { gBulkCancel = YES; BulkFinish(c, @"Đã dừng theo yêu cầu."); return; }
+            CoverShow(YES); if (kFastNoAnim) [UIView setAnimationsEnabled:NO];
+            c.media = @[]; c.capturing = NO; c.appPick = (k == 0);
+            BulkStep(c, i);
+        });
+        return;
+    }
     // giữ bộ nhớ: nếu iOS sắp hết RAM cho app thì nghỉ vài giây cho app giải phóng, tránh bị hệ thống tắt app
     if (i > 0 && i % 5 == 0 && NDPerfAuto()) NDMemTrim();
     { size_t avail = os_proc_available_memory(); double mb = avail / 1048576.0;
@@ -3539,7 +3551,7 @@ static void ChainPicked(NSArray *imgs) {
     if (!cds.count) { [[NDUI shared] popupIcon:@"exclamationmark" title:@"Không đọc được QR" big:nil caption:nil lines:@[@"Hãy chọn lại các ảnh QR."]]; return; }
     NSString *sum = [NSString stringWithFormat:@"%lu code theo thứ tự: %@%@", (unsigned long)cds.count, [cds componentsJoinedByString:@" → "], bad ? [NSString stringWithFormat:@" (bỏ %lu ảnh lỗi)", (unsigned long)bad] : @""];
     WaitFor(^BOOL{ return ![TopVC() isKindOfClass:NSClassFromString(@"PHPickerViewController")] && !TopVC().isBeingDismissed; }, 2.0, ^(BOOL ok) {
-        After(0.3, ^{ ConfirmPopup(@"Nhập nhiều code vào 1 Scene", [sum stringByAppendingString:@"\nXong code trước, tool nhập tiếp code sau vào cùng Scene."], @"Bắt đầu", ^{ gChain = YES; BulkRun(ims, cds, nil); }); });
+        After(0.3, ^{ ConfirmPopup(@"Nhiều code", [sum stringByAppendingString:@"\nXong mỗi code, tool hỏi chọn nội dung cho code kế tiếp."], @"Bắt đầu", ^{ gChain = YES; BulkRun(ims, cds, nil); }); });
     });
 }
 static void RepeatBegin(void) {
