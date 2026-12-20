@@ -1583,7 +1583,7 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     if (gKbObs) { [[NSNotificationCenter defaultCenter] removeObserver:gKbObs]; gKbObs = nil; }
     UIColor *wh = [UIColor colorWithWhite:1 alpha:0.94], *gr = [UIColor colorWithWhite:1 alpha:0.5], *hl = NDPK(0.13);
     CGFloat W0 = w.bounds.size.width, H0 = w.bounds.size.height, safeT = w.safeAreaInsets.top + 12, safeB = w.safeAreaInsets.bottom + 12;
-    BOOL mini = gPanelMini; BOOL sheet = gPanelSheet && !mini; CGFloat PW = mini ? 248 : (sheet ? W0 - 24 : MIN(W0 - 40, 360)), PX = (W0 - PW) / 2, IN = mini ? 10 : (sheet ? 14 : 16), CW = PW - 2 * IN; BOOL isMainP = !mini && !sheet && [(gPanelTitle ?: NDNAME) isEqualToString:NDNAME] && HeadHas(); BOOL miniArt = mini && HeadHas(); CGFloat HH = mini ? (miniArt ? 62 : 36) : (sheet ? 92 : (isMainP ? 158 : 70)), artH = mini ? 56 : 112;
+    BOOL mini = gPanelMini; BOOL sheet = gPanelSheet && !mini; CGFloat PW = mini ? 248 : (sheet ? MIN(W0 - 44, 318) : MIN(W0 - 40, 360)), PX = (W0 - PW) / 2, IN = mini ? 10 : (sheet ? 14 : 16), CW = PW - 2 * IN; BOOL isMainP = !mini && !sheet && [(gPanelTitle ?: NDNAME) isEqualToString:NDNAME] && HeadHas(); BOOL miniArt = mini && HeadHas(); CGFloat HH = mini ? (miniArt ? 62 : 36) : (sheet ? 70 : (isMainP ? 158 : 70)), artH = mini ? 56 : 112;
     gPanelItems = [NSMutableArray array];
     UIView *root = [[UIView alloc] initWithFrame:w.bounds]; root.tag = 0x4E50; root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     UIView *dim = [[UIView alloc] initWithFrame:root.bounds]; dim.tag = 0x4E51; dim.backgroundColor = [UIColor colorWithWhite:0 alpha:mini ? 0.16 : 0.5]; dim.alpha = anim ? 0 : 1;
@@ -1601,24 +1601,24 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
                     UIButton *tb = [UIButton buttonWithType:UIButtonTypeCustom]; tb.frame = CGRectMake(4 + q * tw2, 4, tw2, 32); tb.tag = 0x6000 + ix; tb.layer.cornerRadius = 16;
                     if ((NSInteger)q == sel) { tb.backgroundColor = NDPK(0.36); tb.layer.borderWidth = 0.5; tb.layer.borderColor = NDPK(0.65).CGColor; }
                     UILabel *tl2 = HLbl(lb[q], HF(12.5, (NSInteger)q == sel ? UIFontWeightBold : UIFontWeightMedium), [UIColor colorWithWhite:1 alpha:(NSInteger)q == sel ? 0.96 : 0.55], 0.1, NSTextAlignmentCenter, tb.bounds); tl2.userInteractionEnabled = NO; tl2.adjustsFontSizeToFitWidth = YES; tl2.minimumScaleFactor = 0.7; [tb addSubview:tl2];
-                    if (sheet) { tb.frame = CGRectMake(4 + q * tw2, 4, tw2, 38); tb.layer.cornerRadius = 19; BOOL sl9 = (NSInteger)q == sel; tb.backgroundColor = sl9 ? NDSP(0.96) : UIColor.clearColor; tb.layer.borderWidth = 0; tl2.text = [lb[q] uppercaseString]; tl2.font = HF(11.5, UIFontWeightHeavy); tl2.textColor = sl9 ? [UIColor colorWithWhite:0.04 alpha:1] : [UIColor colorWithWhite:1 alpha:0.6]; tl2.frame = tb.bounds; }
+                    if (sheet) { tb.frame = CGRectMake(4 + q * tw2, 4, tw2, 30); tb.layer.cornerRadius = 15; BOOL sl9 = (NSInteger)q == sel; tb.backgroundColor = sl9 ? NDSP(0.96) : UIColor.clearColor; tb.layer.borderWidth = 0; tl2.text = [lb[q] uppercaseString]; tl2.font = HF(10.5, UIFontWeightHeavy); tl2.textColor = sl9 ? [UIColor colorWithWhite:0.04 alpha:1] : [UIColor colorWithWhite:1 alpha:0.6]; tl2.frame = tb.bounds; }
                     [tb addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [bar addSubview:tb];
                 }
-                if (sheet) { bar.frame = CGRectMake(IN, y + 2, CW, 46); bar.layer.cornerRadius = 23; bar.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05]; bar.layer.borderColor = NDSP(0.25).CGColor; y += 6; }
+                if (sheet) { bar.frame = CGRectMake(IN, y + 2, CW, 38); bar.layer.cornerRadius = 19; bar.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05]; bar.layer.borderColor = NDSP(0.25).CGColor; y -= 2; }
                 [ct addSubview:bar]; y += 52;
             } else if ([k isEqualToString:@"sec"]) {
                 [ct addSubview:HLbl(it[@"t"], HF(9.5, UIFontWeightSemibold), NDRD(0.95), 1.6, NSTextAlignmentLeft, CGRectMake(IN + 4, y + 9, CW, 14))]; y += 28;
             } else if ([k isEqualToString:@"tile"]) {   // hàng chức năng gọn: tên + mô tả nhỏ + mũi tên, ngăn bằng đường kẻ mảnh
                 if (sheet) {
-                    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(IN, y, CW, 84); b.tag = 0x6000 + idx; [gPanelItems addObject:it]; b.layer.cornerRadius = 20; b.layer.borderWidth = 0.7; b.layer.borderColor = NDSP(0.22).CGColor; b.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.9];
-                    UIView *ib = [[UIView alloc] initWithFrame:CGRectMake(14, 18, 48, 48)]; ib.layer.cornerRadius = 14; ib.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05]; ib.layer.borderWidth = 0.7; ib.layer.borderColor = NDSP(0.3).CGColor; ib.userInteractionEnabled = NO;
-                    UIImageView *iiv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:it[@"i"] withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightMedium]]]; iiv.tintColor = NDSP(0.95); iiv.contentMode = UIViewContentModeCenter; iiv.frame = ib.bounds; [ib addSubview:iiv]; [b addSubview:ib];
+                    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(IN, y, CW, 60); b.tag = 0x6000 + idx; [gPanelItems addObject:it]; b.layer.cornerRadius = 16; b.layer.borderWidth = 0.7; b.layer.borderColor = NDSP(0.22).CGColor; b.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.9];
+                    UIView *ib = [[UIView alloc] initWithFrame:CGRectMake(10, 11, 38, 38)]; ib.layer.cornerRadius = 11; ib.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05]; ib.layer.borderWidth = 0.7; ib.layer.borderColor = NDSP(0.3).CGColor; ib.userInteractionEnabled = NO;
+                    UIImageView *iiv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:it[@"i"] withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium]]]; iiv.tintColor = NDSP(0.95); iiv.contentMode = UIViewContentModeCenter; iiv.frame = ib.bounds; [ib addSubview:iiv]; [b addSubview:ib];
                     NSDictionary *bd = @{@"Nhập QR": @"Multi-Scene", @"Thay media": @"Multi-Layer", @"Code lặp": @"Lặp", @"Nhiều code": @"Nối tiếp", @"Thư viện": @"Kho", @"Code lẻ": @"Kho", @"Nhập 1 code": @"1 Scene", @"Tối ưu": @"Mượt"}; NSString *badge = bd[it[@"t"]]; CGFloat bw = 0;
-                    if (badge.length) { UILabel *bl = HLbl(badge, HF(11, UIFontWeightBold), NDSP(0.95), 0.2, NSTextAlignmentCenter, CGRectZero); [bl sizeToFit]; bw = bl.bounds.size.width + 20; bl.frame = CGRectMake(CW - 34 - bw, 14, bw, 24); bl.backgroundColor = [UIColor colorWithWhite:1 alpha:0.07]; bl.layer.cornerRadius = 8; bl.clipsToBounds = YES; bl.userInteractionEnabled = NO; [b addSubview:bl]; }
-                    UILabel *tl = HLbl(it[@"t"], HF(16.5, UIFontWeightBold), [UIColor colorWithWhite:1 alpha:0.97], 0, NSTextAlignmentLeft, CGRectMake(76, 14, CW - 76 - 40 - bw, 24)); tl.userInteractionEnabled = NO; tl.adjustsFontSizeToFitWidth = YES; tl.minimumScaleFactor = 0.7; [b addSubview:tl];
-                    UILabel *dl = HLbl(it[@"d"], HF(12.5, UIFontWeightRegular), [UIColor colorWithWhite:1 alpha:0.55], 0, NSTextAlignmentLeft, CGRectMake(76, 40, CW - 76 - 40, 36)); dl.numberOfLines = 2; dl.userInteractionEnabled = NO; [b addSubview:dl];
-                    UIImageView *cv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]]]; cv.tintColor = NDSP(0.9); cv.contentMode = UIViewContentModeCenter; cv.frame = CGRectMake(CW - 32, 0, 20, 84); cv.userInteractionEnabled = NO; [b addSubview:cv];
-                    [b addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [ct addSubview:b]; y += 94;
+                    if (badge.length) { UILabel *bl = HLbl(badge, HF(9.5, UIFontWeightBold), NDSP(0.95), 0.2, NSTextAlignmentCenter, CGRectZero); [bl sizeToFit]; bw = bl.bounds.size.width + 14; bl.frame = CGRectMake(CW - 28 - bw, 10, bw, 18); bl.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08]; bl.layer.cornerRadius = 6; bl.clipsToBounds = YES; bl.userInteractionEnabled = NO; [b addSubview:bl]; }
+                    UILabel *tl = HLbl(it[@"t"], HF(14.5, UIFontWeightBold), [UIColor colorWithWhite:1 alpha:0.97], 0, NSTextAlignmentLeft, CGRectMake(58, 9, CW - 58 - 32 - bw, 20)); tl.userInteractionEnabled = NO; tl.adjustsFontSizeToFitWidth = YES; tl.minimumScaleFactor = 0.7; [b addSubview:tl];
+                    UILabel *dl = HLbl(it[@"d"], HF(11.5, UIFontWeightRegular), [UIColor colorWithWhite:1 alpha:0.55], 0, NSTextAlignmentLeft, CGRectMake(58, 31, CW - 58 - 28, 18)); dl.userInteractionEnabled = NO; dl.adjustsFontSizeToFitWidth = YES; dl.minimumScaleFactor = 0.75; [b addSubview:dl];
+                    UIImageView *cv = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightSemibold]]]; cv.tintColor = NDSP(0.9); cv.contentMode = UIViewContentModeCenter; cv.frame = CGRectMake(CW - 24, 30, 16, 16); cv.userInteractionEnabled = NO; [b addSubview:cv];
+                    [b addTarget:[NDPanelH class] action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside]; [ct addSubview:b]; y += 68;
                 } else {
                 CGFloat RH = mini ? 36 : 58; NSString *desc = mini ? nil : it[@"d"]; NSString *stt = (mini && [it[@"d"] hasPrefix:@"Đang: "]) ? [it[@"d"] substringFromIndex:6] : nil;
                 UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.frame = CGRectMake(0, y, PW, RH); b.tag = 0x6000 + idx; [gPanelItems addObject:it];
@@ -1659,7 +1659,7 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
         y += 6;
     }
     CGFloat contentH = y + 4; ct.frame = CGRectMake(0, 0, PW, contentH);
-    CGFloat footH = mini ? 24 : (sheet ? 12 : 34), maxCH = H0 - safeT - safeB - HH - 70; CGRect fr = CGRectZero; BOOL below = NO;
+    CGFloat footH = mini ? 24 : (sheet ? 12 : 34), maxCH = H0 - safeT - safeB - HH - 70; if (sheet) maxCH = MIN(maxCH, H0 * 0.5 - HH); CGRect fr = CGRectZero; BOOL below = NO;
     if (mini) { UIView *fb = [NDUI shared].fab; if (fb && fb.superview) { fr = [fb.superview convertRect:fb.frame toView:w]; below = CGRectGetMidY(fr) < H0 / 2; maxCH = (below ? H0 - safeB - CGRectGetMaxY(fr) - 10 : fr.origin.y - 10 - safeT) - HH - footH; } else maxCH = H0 - safeT - safeB - HH - footH - 40; }
     CGFloat CHs = MIN(contentH, mini ? MAX(maxCH, 140) : maxCH), CH = HH + CHs + footH, cx = PX, cy = sheet ? (H0 - safeB - CH + 6) : (H0 - CH) / 2 - 8;
     if (mini && !CGRectIsEmpty(fr)) { cx = MAX(10, MIN(W0 - PW - 10, fr.origin.x)); cy = below ? CGRectGetMaxY(fr) + 10 : fr.origin.y - 10 - CH; cy = MAX(safeT, MIN(cy, H0 - safeB - CH)); }
@@ -1675,15 +1675,15 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     }
     if (mini) { [cl addSubview:HLbl(@"VIDEOSTARTOOL", HF(11, UIFontWeightSemibold), [UIColor colorWithWhite:1 alpha:0.85], 1.8, NSTextAlignmentLeft, CGRectMake(IN + 6, miniArt ? 38 : 10, PW - 60, 16))]; }
     else if (sheet) {
-        UIView *gb = [[UIView alloc] initWithFrame:CGRectMake((PW - 44) / 2, 9, 44, 4)]; gb.backgroundColor = NDSP(0.45); gb.layer.cornerRadius = 2; [cl addSubview:gb];
-        UIView *bd = [[UIView alloc] initWithFrame:CGRectMake(16, 24, 52, 52)]; bd.backgroundColor = [UIColor colorWithWhite:0.12 alpha:1]; bd.layer.cornerRadius = 16; bd.clipsToBounds = YES; bd.layer.borderWidth = 1; bd.layer.borderColor = NDSP(0.6).CGColor; [cl addSubview:bd];
-        if (HeadHas()) [bd addSubview:NDHeaderMedia(bd.bounds)]; else { UIView *fv = NDSquareFab(52); fv.frame = bd.bounds; fv.layer.shadowOpacity = 0; [bd addSubview:fv]; }
-        { CAGradientLayer *gl = [CAGradientLayer layer]; gl.frame = CGRectMake(0, 0, PW, 120); gl.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.2].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor]; gl.startPoint = CGPointMake(0.5, 0); gl.endPoint = CGPointMake(0.5, 1); [cl.layer insertSublayer:gl atIndex:2];
+        UIView *gb = [[UIView alloc] initWithFrame:CGRectMake((PW - 36) / 2, 7, 36, 4)]; gb.backgroundColor = NDSP(0.45); gb.layer.cornerRadius = 2; [cl addSubview:gb];
+        UIView *bd = [[UIView alloc] initWithFrame:CGRectMake(14, 17, 42, 42)]; bd.backgroundColor = [UIColor colorWithWhite:0.12 alpha:1]; bd.layer.cornerRadius = 13; bd.clipsToBounds = YES; bd.layer.borderWidth = 1; bd.layer.borderColor = NDSP(0.6).CGColor; [cl addSubview:bd];
+        if (HeadHas()) [bd addSubview:NDHeaderMedia(bd.bounds)]; else { UIView *fv = NDSquareFab(42); fv.frame = bd.bounds; fv.layer.shadowOpacity = 0; [bd addSubview:fv]; }
+        { CAGradientLayer *gl = [CAGradientLayer layer]; gl.frame = CGRectMake(0, 0, PW, 90); gl.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.2].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor]; gl.startPoint = CGPointMake(0.5, 0); gl.endPoint = CGPointMake(0.5, 1); [cl.layer insertSublayer:gl atIndex:2];
           CAGradientLayer *sw = [CAGradientLayer layer]; sw.frame = CGRectMake(-PW, 0, PW * 0.6, 120); sw.colors = @[(id)[UIColor colorWithWhite:1 alpha:0].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.14].CGColor, (id)[UIColor colorWithWhite:1 alpha:0].CGColor]; sw.startPoint = CGPointMake(0, 0.3); sw.endPoint = CGPointMake(1, 0.7); [cl.layer insertSublayer:sw atIndex:3];
           CABasicAnimation *sa = [CABasicAnimation animationWithKeyPath:@"position.x"]; sa.fromValue = @(-PW * 0.3); sa.toValue = @(PW * 1.4); sa.duration = 3.6; sa.repeatCount = HUGE_VALF; sa.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut]; [sw addAnimation:sa forKey:@"sw"]; }
-        [cl addSubview:HLbl(NDNAME, HF(22, UIFontWeightHeavy), [UIColor colorWithWhite:1 alpha:0.97], 0, NSTextAlignmentLeft, CGRectMake(80, 27, PW - 150, 28))];
-        UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(80, 63, 8, 8)]; dot.backgroundColor = [UIColor colorWithRed:0.2 green:0.85 blue:0.5 alpha:1]; dot.layer.cornerRadius = 4; [cl addSubview:dot];
-        [cl addSubview:HLbl(@"Sẵn sàng", HF(13.5, UIFontWeightSemibold), [UIColor colorWithWhite:1 alpha:0.75], 0, NSTextAlignmentLeft, CGRectMake(94, 58, 160, 18))];
+        [cl addSubview:HLbl(NDNAME, HF(18, UIFontWeightHeavy), [UIColor colorWithWhite:1 alpha:0.97], 0, NSTextAlignmentLeft, CGRectMake(68, 16, PW - 120, 24))];
+        UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(68, 49, 7, 7)]; dot.backgroundColor = [UIColor colorWithRed:0.2 green:0.85 blue:0.5 alpha:1]; dot.layer.cornerRadius = 3.5; [cl addSubview:dot];
+        [cl addSubview:HLbl(@"Sẵn sàng", HF(12, UIFontWeightSemibold), [UIColor colorWithWhite:1 alpha:0.75], 0, NSTextAlignmentLeft, CGRectMake(80, 43, 160, 18))];
     }
     else { NSString *tt0 = gPanelTitle ?: NDNAME; BOOL isMain = [tt0 isEqualToString:NDNAME]; UIFont *gf = [UIFont fontWithName:@"Georgia-Italic" size:isMain ? 22 : 19] ?: HF(19, UIFontWeightSemibold);
       UILabel *hl2 = HLbl(tt0, gf, wh, 0.8, NSTextAlignmentCenter, CGRectMake(40, isMainP ? 98 : 20, PW - 80, 26)); hl2.adjustsFontSizeToFitWidth = YES; hl2.minimumScaleFactor = 0.7; [cl addSubview:hl2]; }
@@ -1692,7 +1692,7 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     if (!sheet) [cl addSubview:HLbl(@"✦  CRE · ZYPAIN  ✦", HF(mini ? 8.5 : 10, UIFontWeightMedium), NDPK(0.7), 2.0, NSTextAlignmentCenter, CGRectMake(0, CH - (mini ? 19 : 26), PW, 14))];
     UIButton *xb = [UIButton buttonWithType:UIButtonTypeCustom]; xb.frame = CGRectMake(PW - 44, 12, 36, 36);
     UIImageSymbolConfiguration *xc = [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightMedium]; [xb setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:xc] forState:UIControlStateNormal]; xb.tintColor = [UIColor colorWithWhite:1 alpha:0.4];
-    if (sheet) { xb.frame = CGRectMake(PW - 58, 28, 42, 42); xb.layer.cornerRadius = 21; xb.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08]; xb.tintColor = [UIColor colorWithWhite:1 alpha:0.85]; }
+    if (sheet) { xb.frame = CGRectMake(PW - 50, 20, 36, 36); xb.layer.cornerRadius = 18; xb.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08]; xb.tintColor = [UIColor colorWithWhite:1 alpha:0.85]; }
     if (sheet) { card.layer.shadowColor = UIColor.whiteColor.CGColor; card.layer.shadowOpacity = 0.5; card.layer.shadowRadius = 34; card.layer.shadowOffset = CGSizeZero; CABasicAnimation *pu = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"]; pu.fromValue = @0.28; pu.toValue = @0.7; pu.duration = 2.4; pu.autoreverses = YES; pu.repeatCount = HUGE_VALF; [card.layer addAnimation:pu forKey:@"pulse"]; }
     [xb addTarget:[NDPanelH class] action:@selector(dim:) forControlEvents:UIControlEventTouchUpInside]; if (!mini) [cl addSubview:xb];
     UIScrollView *sc = [[UIScrollView alloc] initWithFrame:CGRectMake(0, HH, PW, CHs)]; sc.tag = 0x4E53; sc.showsVerticalScrollIndicator = NO; sc.alwaysBounceVertical = NO; sc.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
@@ -2495,8 +2495,9 @@ static UIView *NDSquareFab(CGFloat S) {
     static UIImage *im; if (!im) { NSData *d = [[NSData alloc] initWithBase64EncodedString:kCatImg options:NSDataBase64DecodingIgnoreUnknownCharacters]; im = d ? [UIImage imageWithData:d scale:3] : nil; }
     if (!im) return BatHeartIcon(S);
     UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, S, S)]; v.userInteractionEnabled = NO;
-    v.layer.shadowColor = UIColor.blackColor.CGColor; v.layer.shadowOpacity = 0.5; v.layer.shadowRadius = 8; v.layer.shadowOffset = CGSizeMake(0, 3);
-    UIImageView *iv = [[UIImageView alloc] initWithImage:im]; iv.frame = v.bounds; iv.contentMode = UIViewContentModeScaleAspectFill; iv.clipsToBounds = YES; iv.layer.cornerRadius = S * 0.22; iv.layer.borderWidth = 1; iv.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.55].CGColor; [v addSubview:iv];
+    v.layer.shadowColor = UIColor.whiteColor.CGColor; v.layer.shadowOpacity = 0.45; v.layer.shadowRadius = 9; v.layer.shadowOffset = CGSizeZero;
+    UIView *ring = [[UIView alloc] initWithFrame:v.bounds]; ring.layer.cornerRadius = S * 0.24; ring.backgroundColor = [UIColor colorWithWhite:0.06 alpha:1]; ring.layer.borderWidth = 2.5; ring.layer.borderColor = [UIColor colorWithWhite:0.97 alpha:1].CGColor; [v addSubview:ring];
+    UIImageView *iv = [[UIImageView alloc] initWithImage:im]; iv.frame = CGRectInset(v.bounds, 4.5, 4.5); iv.contentMode = UIViewContentModeScaleAspectFill; iv.clipsToBounds = YES; iv.layer.cornerRadius = S * 0.24 - 4.5; [v addSubview:iv];
     return v;
 }
 static UIView *VoltFabFace(CGFloat S) { return NDSquareFab(S); }
