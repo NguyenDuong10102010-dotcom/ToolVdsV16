@@ -1584,6 +1584,8 @@ static void NDPanelRender(BOOL anim, CGFloat keepOff) {
     UIColor *wh = [UIColor colorWithWhite:1 alpha:0.94], *gr = [UIColor colorWithWhite:1 alpha:0.5], *hl = NDPK(0.13);
     CGFloat W0 = w.bounds.size.width, H0 = w.bounds.size.height, safeT = w.safeAreaInsets.top + 12, safeB = w.safeAreaInsets.bottom + 12;
     BOOL mini = gPanelMini; BOOL sheet = gPanelSheet && !mini; CGFloat PW = mini ? 248 : (sheet ? MIN(W0 - 44, 318) : MIN(W0 - 40, 360)), PX = (W0 - PW) / 2, IN = mini ? 10 : (sheet ? 14 : 16), CW = PW - 2 * IN; BOOL isMainP = !mini && !sheet && [(gPanelTitle ?: NDNAME) isEqualToString:NDNAME] && HeadHas(); BOOL miniArt = mini && HeadHas(); CGFloat HH = mini ? (miniArt ? 62 : 36) : (sheet ? 70 : (isMainP ? 158 : 70)), artH = mini ? 56 : 112;
+    if (sheet) { UIView *fb = [NDUI shared].fab; if (fb.superview) { CGRect f0 = [fb.superview convertRect:fb.frame toView:w];   // né nút ảnh, không để nút che tab
+        if (CGRectGetMidX(f0) > W0 / 2) { PW = MIN(318, f0.origin.x - 18); PX = 10; } else { PX = CGRectGetMaxX(f0) + 8; PW = MIN(318, W0 - PX - 10); } CW = PW - 2 * IN; } }
     gPanelItems = [NSMutableArray array];
     UIView *root = [[UIView alloc] initWithFrame:w.bounds]; root.tag = 0x4E50; root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     UIView *dim = [[UIView alloc] initWithFrame:root.bounds]; dim.tag = 0x4E51; dim.backgroundColor = [UIColor colorWithWhite:0 alpha:mini ? 0.16 : 0.5]; dim.alpha = anim ? 0 : 1;
@@ -3926,7 +3928,9 @@ static NSData *NDQRJpg(NSString *code) {
 }
 static void LibSingleImport(NSMutableDictionary *set, NSInteger idx, BOOL rep);
 static void LibEditCode(NSMutableDictionary *set, NSInteger idx) {
-    NSString *old = set[@"codes"][(NSUInteger)idx];
+    NSArray *cl0 = [set[@"codes"] isKindOfClass:[NSArray class]] ? set[@"codes"] : nil;
+    if (idx < 0 || idx >= (NSInteger)cl0.count || ![cl0[(NSUInteger)idx] isKindOfClass:[NSString class]]) { QuickToast(@"Không đọc được code này"); Log(@"[lib] sửa code: dữ liệu bộ không hợp lệ"); return; }
+    NSString *old = cl0[(NSUInteger)idx]; Log([NSString stringWithFormat:@"[lib] mở menu sửa code %ld", (long)idx + 1]);
     BgAlert([NSString stringWithFormat:@"Code %ld", (long)idx + 1], old, @[@"Mở Scene để chỉnh", @"Thay bằng code mới", @"Xóa code này", @"Đóng"], @[@0, @0, @1, @1], ^(NSInteger k) {
         if (k == 0) After(0.2, ^{ LibSingleImport(set, idx, NO); });
         else if (k == 1) After(0.25, ^{ BgAskText([NSString stringWithFormat:@"Thay code %ld", (long)idx + 1], @"Dán code mới. Tool tự tạo ảnh QR cho code này.", old, @"Code", @"Lưu", ^(NSString *t) {
