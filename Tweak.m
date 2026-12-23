@@ -1871,7 +1871,7 @@ static void NDSoundMenu(void) {
     });
 }
 
-static void NDMenuShow(void); static void NDMenuBack(void); static UIView *ImgFabIcon(CGFloat S, NSInteger idx); static void NDHdrAdjMenu(void);
+static BOOL NDWaitOn(void); static void NDMenuShow(void); static void NDMenuBack(void); static UIView *ImgFabIcon(CGFloat S, NSInteger idx); static void NDHdrAdjMenu(void);
 static void NDPerfMenu(void);
 static void RepeatBegin(void); static void NDFabRefresh(void);
 
@@ -2079,6 +2079,32 @@ static void NDInfoMenu(void) {
         return @[@{@"items": its}];
     });
 }
+static void NDWizCall(NSString *sel) {
+    UIViewController *wiz = FindWiz(); SEL s = NSSelectorFromString(sel);
+    if (!wiz) { NDNote(@"Hãy mở Scene, vào màn Multi-Layer rồi bấm lại."); return; }
+    if (![wiz respondsToSelector:s]) { NDNote(@"Bản Video Star này không có chức năng này."); return; }
+    After(0.25, ^{ ((void (*)(id, SEL))objc_msgSend)(wiz, s); Log([NSString stringWithFormat:@"[wiz] gọi %@", sel]); });
+}
+static void NDSelfTest(void) {
+    NSArray *chk = @[
+        @[@"QRCodeManager", @"readQRCode:"], @[@"QRCodeManager", @"selectedCode:withImageData:"], @[@"QRCodeManager", @"setDelegate:"], @[@"QRCodeManager", @"saveCodeToPlist:desc:"],
+        @[@"MultiLayerWizEffectVC", @"importedData:code:"], @[@"MultiLayerWizEffectVC", @"importNewPreset:keyFrameAction:qrDurationInFrames:"], @[@"MultiLayerWizEffectVC", @"startImport:"],
+        @[@"MultiLayerWizEffectVC", @"showPopupMessage:fromButton:"], @[@"MultiLayerWizEffectVC", @"viewDidAppear:"], @[@"MultiLayerWizEffectVC", @"startCreate"], @[@"MultiLayerWizEffectVC", @"createStepTwo"],
+        @[@"MultiLayerWizEffectVC", @"showPreview"], @[@"MultiLayerWizEffectVC", @"closeLoadingProgressView"], @[@"MultiLayerWizEffectVC", @"showImportConfirmation"], @[@"MultiLayerWizEffectVC", @"selectLayerNum:flash:"], @[@"MultiLayerWizEffectVC", @"updatePreview"],
+        @[@"MultiLayerEngine", @"setupImage:layerNum:layerType:clearMask:"], @[@"MultiLayerEngine", @"setupVideoLayer:forLayer:withInitialVolume:multiCheck:"], @[@"MultiLayerEngine", @"renderLayersAtFrame:"], @[@"MultiLayerEngine", @"prepLayersForCreate"], @[@"MultiLayerEngine", @"previewRendered"],
+        @[@"VideoReviewEditVC", @"seekToNextScene"], @[@"VideoReviewEditVC", @"seekToPreviousScene"], @[@"VideoReviewEditVC", @"exportComplete"], @[@"VideoReviewEditVC", @"exportProgress:"], @[@"VideoReviewEditVC", @"showPopupMessage:fromButton:"],
+        @[@"MultiLayerLayer", @"is3DLayer"], @[@"MultiLayerLayer", @"isNullLayer"], @[@"MultiLayerLayer", @"layerNum"], @[@"MultiLayerLayer", @"imageGenerator"]];
+    NSArray *ivs = @[@[@"VideoReviewEditVC", @"startScene"], @[@"VideoReviewEditVC", @"lastScene"], @[@"MultiLayerEngine", @"layers"]];
+    NSMutableArray *miss = [NSMutableArray array]; int ok = 0;
+    for (NSArray *c in chk) { Class k = NSClassFromString(c[0]); if (!k) { [miss addObject:[NSString stringWithFormat:@"✗ không có class %@", c[0]]]; continue; }
+        if ([k instancesRespondToSelector:NSSelectorFromString(c[1])]) ok++; else [miss addObject:[NSString stringWithFormat:@"✗ %@ thiếu %@", c[0], c[1]]]; }
+    for (NSArray *c in ivs) { Class k = NSClassFromString(c[0]); if (k && class_getInstanceVariable(k, [c[1] UTF8String])) ok++; else [miss addObject:[NSString stringWithFormat:@"✗ %@ thiếu biến %@", c[0], c[1]]]; }
+    NSDictionary *inf = NSBundle.mainBundle.infoDictionary;
+    NSString *head = [NSString stringWithFormat:@"Video Star %@ (%@) · iOS %@\nĐạt %d/%d mục", inf[@"CFBundleShortVersionString"] ?: @"?", inf[@"CFBundleVersion"] ?: @"?", UIDevice.currentDevice.systemVersion, ok, (int)(chk.count + ivs.count)];
+    NSString *body = miss.count ? [miss componentsJoinedByString:@"\n"] : @"Đủ hết các hàm tool cần. Lỗi nằm ở chỗ khác, hãy gửi Nhật ký.";
+    Log([NSString stringWithFormat:@"[kiểm tra] %@ | %@", [head stringByReplacingOccurrencesOfString:@"\n" withString:@" · "], [body stringByReplacingOccurrencesOfString:@"\n" withString:@" ; "]]);
+    NDPanelOpen(@"Kiểm tra bản", @"", ^NSArray *{ return @[@{@"items": @[@{@"k": @"text", @"t": head}, @{@"k": @"text", @"t": body}, NDR(@"Xong", 2, NO, NO, ^{})]}]; });
+}
 static NSInteger gFanSec = -1;
 static void NDMenuPanel(NSInteger sec) {
     if (gPanel) { NDPanelClose(nil); return; }
@@ -2139,8 +2165,12 @@ static void NDMenuPanel(NSInteger sec) {
             NDT(@"tray.full", @"Code lẻ", @"Kho code dùng cho Nhập 1 code", ^{ LibOpenKind(1); }),
             NDT(@"1.circle", @"Nhập 1 code", @"Lấy 1 code từ Code lẻ vào Scene đang mở", ^{ LibSingleOpen(); }),
             NDT(@"heart.fill", @"Biểu tượng nút", ({ NSInteger fk = FabSel(); fk == 4 ? @"Đang: nhân vật nổi" : fk == 0 ? @"Đang: thiên thần đen đỏ" : (fk == 1 ? @"Đang: tim cánh dơi tím hồng" : (fk == 2 ? @"Đang: tim cánh dơi, thánh giá" : @"Đang: tim đen")); }), ^{ [[NSUserDefaults standardUserDefaults] setInteger:(FabSel() + 1) % 5 forKey:@"nd.fab"]; NDFabRefresh(); After(0.3, ^{ gMenuTab = 2; NDMenuBack(); }); }),
-            NDT(@"bolt.fill", @"Tối ưu", ({ double ps = NDPerfSpeed(); ps < 1.01 ? @"Đang: mặc định" : [NSString stringWithFormat:@"Đang: hiệu ứng %.1fx", ps]; }), ^{ NDPerfMenu(); })];
-        NSArray *grp = @[@[@0, @13, @14, @1, @2], @[@15, @16, @18, @8, @9, @10], @[@3, @4, @5, @6, @7], @[@12, @11]];
+            NDT(@"bolt.fill", @"Tối ưu", ({ double ps = NDPerfSpeed(); ps < 1.01 ? @"Đang: mặc định" : [NSString stringWithFormat:@"Đang: hiệu ứng %.1fx", ps]; }), ^{ NDPerfMenu(); }),
+            NDT(@"checkmark.shield", @"Kiểm tra bản", @"Xem bản Video Star này thiếu hàm nào", ^{ NDSelfTest(); }),
+            NDT(@"cube", @"Thêm 3D", @"Mở bảng chọn vật 3D của Multi-Layer", ^{ NDWizCall(@"showObject3DPicker"); }),
+            NDT(@"textformat", @"Thêm chữ", @"Mở bảng soạn văn bản của Multi-Layer", ^{ NDWizCall(@"showTextMaker"); }),
+            NDT(@"hourglass", @"Chờ ảnh", NDWaitOn() ? @"Đang: bật · chờ bạn bấm Chạy" : @"Đang: tắt · chạy ngay", ^{ [[NSUserDefaults standardUserDefaults] setBool:NDWaitOn() forKey:@"nd.nowait"]; After(0.25, ^{ NDMenuBack(); }); })];
+        NSArray *grp = @[@[@0, @13, @14, @1, @2], @[@15, @16, @18, @20, @21, @8, @9, @10], @[@3, @4, @5, @6, @7, @22], @[@12, @11, @19]];
         NSMutableArray *acts = [NSMutableArray array];
         for (NSInteger q = 0; q < 4; q++) { NSInteger qq = q; [acts addObject:[^{ gMenuTab = qq; } copy]]; }
         NSMutableArray *its = [NSMutableArray array];
@@ -3526,8 +3556,15 @@ static void BulkStep(NDBulk *c, long long i) {
         });
     });
 }
+static BOOL gWaitOK;
+static BOOL NDWaitOn(void) { return ![[NSUserDefaults standardUserDefaults] boolForKey:@"nd.nowait"]; }
 static void BulkRun(NSArray *imgs, NSArray *codes, NSArray *media) {
     NDUI *ui = [NDUI shared];
+    if (!gBulk && NDWaitOn() && !gChain && !gWaitOK && imgs.count) {   // Chờ nhập ảnh: không tự chạy, đợi người dùng bấm
+        ChoicePopup(@"Chờ nhập ảnh", [NSString stringWithFormat:@"Có %lu code sẵn sàng. Nhập hoặc chọn ảnh xong rồi bấm Chạy, tool chưa chạy cho tới khi bạn bấm.", (unsigned long)imgs.count], @[@"Chạy", @"Hủy"], ^(NSInteger k) { if (k == 0) { gWaitOK = YES; BulkRun(imgs, codes, media); } });
+        return;
+    }
+    gWaitOK = NO;
     if (gBulk) { [ui popupIcon:@"exclamationmark" title:@"Đang nhập QR" big:nil caption:nil lines:@[@"Đợi lượt hiện tại xong hoặc bấm Dừng."]]; return; }
     UIViewController *rev = FindVC(NSClassFromString(@"VideoReviewEditVC"), KeyWindow().rootViewController, 0);
     if (!rev || FindWiz()) { [ui popupIcon:@"exclamationmark" title:@"Chưa mở màn Hợp nhất" big:nil caption:nil lines:@[@"Hãy mở màn chỉnh Scene của Video Star rồi thử lại."]]; return; }
@@ -3877,12 +3914,42 @@ static void LibImportPack(void) {
     gDocDel = [NDDocPick new]; ((UIDocumentPickerViewController *)dp).delegate = gDocDel;
     [TopVC() presentViewController:dp animated:YES completion:nil];
 }
+static void BgAlert(NSString *title, NSString *msg, NSArray *labels, NSArray *styles, void (^pick)(NSInteger));
+static void BgAskText(NSString *title, NSString *msg, NSString *def, NSString *ph, NSString *ok, void (^go)(NSString *));
+static NSData *NDQRJpg(NSString *code) {
+    CIFilter *f = [CIFilter filterWithName:@"CIQRCodeGenerator"]; [f setValue:[code dataUsingEncoding:NSUTF8StringEncoding] forKey:@"inputMessage"]; [f setValue:@"M" forKey:@"inputCorrectionLevel"];
+    CIImage *ci = [f.outputImage imageByApplyingTransform:CGAffineTransformMakeScale(14, 14)]; if (!ci) return nil;
+    CIContext *cx = [CIContext contextWithOptions:nil]; CGImageRef cg = [cx createCGImage:ci fromRect:ci.extent]; if (!cg) return nil;
+    CGFloat w = CGImageGetWidth(cg), pad = 56; UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(w + 2 * pad, w + 2 * pad)];
+    UIImage *u = [r imageWithActions:^(UIGraphicsImageRendererContext *g) { [UIColor.whiteColor setFill]; UIRectFill(CGRectMake(0, 0, w + 2 * pad, w + 2 * pad)); CGContextSetInterpolationQuality(g.CGContext, kCGInterpolationNone); [[UIImage imageWithCGImage:cg] drawInRect:CGRectMake(pad, pad, w, w)]; }];
+    CGImageRelease(cg); return UIImageJPEGRepresentation(u, 0.95);
+}
+static void LibSingleImport(NSMutableDictionary *set, NSInteger idx, BOOL rep);
+static void LibEditCode(NSMutableDictionary *set, NSInteger idx) {
+    NSString *old = set[@"codes"][(NSUInteger)idx];
+    BgAlert([NSString stringWithFormat:@"Code %ld", (long)idx + 1], old, @[@"Mở Scene để chỉnh", @"Thay bằng code mới", @"Xóa code này", @"Đóng"], @[@0, @0, @1, @1], ^(NSInteger k) {
+        if (k == 0) After(0.2, ^{ LibSingleImport(set, idx, NO); });
+        else if (k == 1) After(0.25, ^{ BgAskText([NSString stringWithFormat:@"Thay code %ld", (long)idx + 1], @"Dán code mới. Tool tự tạo ảnh QR cho code này.", old, @"Code", @"Lưu", ^(NSString *t) {
+            NSString *nc = [t stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]; if (!nc.length) { QuickToast(@"Code trống"); return; }
+            NSData *jp = NDQRJpg(nc); if (!jp) { QuickToast(@"Không tạo được ảnh QR cho code này"); return; }
+            [jp writeToFile:ImgPath(nc) atomically:YES];
+            NSMutableArray *cs = [set[@"codes"] mutableCopy]; cs[(NSUInteger)idx] = nc; set[@"codes"] = cs;
+            NSMutableDictionary *pn = [set[@"pins"] mutableCopy]; if (pn[old]) { pn[nc] = pn[old]; [pn removeObjectForKey:old]; set[@"pins"] = pn; }
+            LibSave(); Log([NSString stringWithFormat:@"[lib] sửa code %ld: %@ -> %@", (long)idx + 1, old, nc]); QuickToast(@"Đã thay code"); }); });
+        else if (k == 2) { NSMutableArray *cs = [set[@"codes"] mutableCopy]; [cs removeObjectAtIndex:(NSUInteger)idx]; set[@"codes"] = cs; LibSave(); QuickToast(@"Đã xóa code"); }
+    });
+}
+static void LibEditPick(NSMutableDictionary *set) {
+    NSInteger n = (NSInteger)[set[@"codes"] count]; if (!n) { QuickToast(@"Bộ này chưa có code"); return; }
+    BgAskText(set[@"name"], [NSString stringWithFormat:@"Gõ số code muốn sửa (1–%ld).", (long)n], @"1", @"Số code", @"Chọn", ^(NSString *t) { NSInteger v = t.integerValue; if (v >= 1 && v <= n) After(0.2, ^{ LibEditCode(set, v - 1); }); else QuickToast(@"Số code không hợp lệ"); });
+}
 static void LibSetMenu(NSMutableDictionary *set) {
     NSUInteger np = 0; for (NSString *c in set[@"codes"]) np += LibPinsOf(set, c).count;
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:set[@"name"] message:[NSString stringWithFormat:@"%lu code · %lu ảnh overlay", (unsigned long)[set[@"codes"] count], (unsigned long)np] preferredStyle:UIAlertControllerStyleAlert];
     ac.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     [ac addAction:[UIAlertAction actionWithTitle:@"Nhập 1 code" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { After(0.2, ^{ LibSingleSet(set); }); }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Nhập vào Scene" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { LibUse(set); }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Sửa code" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { After(0.25, ^{ LibEditPick(set); }); }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Ảnh overlay" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { After(0.25, ^{ LibPinStart(set); }); }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Xem ảnh overlay" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { After(0.25, ^{ LibPinView(set); }); }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Tạo gói .vscb" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { After(0.3, ^{ LibExport(set); }); }]];
