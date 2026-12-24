@@ -1,6 +1,7 @@
 // FBStyle: tweak giao diện CỤC BỘ cho app Facebook (iOS).
 // Mọi thay đổi chỉ hiện trên máy bạn, không đổi dữ liệu tài khoản, người khác không thấy.
-// Mở menu: giữ 3 ngón tay trên màn hình khoảng 1 giây.
+// Mở menu: bấm nút nổi, hoặc giữ 3 ngón tay trên màn hình khoảng 1 giây.
+// Nút nổi nằm trong lớp bảo mật nên không xuất hiện trong ảnh chụp / video quay màn hình.
 //
 // Dùng method swizzling thuần (objc runtime) nên không phụ thuộc Substrate/ElleKit,
 // phù hợp để inject bằng Sideloadly / ESign / TrollStore.
@@ -20,12 +21,18 @@ static NSString *const kFakeName = @"fbs_fake_name";
 static NSString *const kFont     = @"fbs_font";      // PostScript name
 static NSString *const kFrame    = @"fbs_frame";     // 0 tắt, 1..4 kiểu khung
 static NSString *const kEffect   = @"fbs_effect";    // 0 không, 1 phát sáng, 2 gradient
+static NSString *const kBtn      = @"fbs_btn";       // nút nổi bật / tắt (mặc định bật)
+static NSString *const kBtnPos   = @"fbs_btn_pos";   // vị trí nút, dạng tỉ lệ [x, y]
 
 static NSInteger gTheme, gFrame, gEffect;
-static BOOL gNameOn;
+static BOOL gNameOn, gBtn = YES;
 static NSString *gReal = @"", *gFake = @"", *gFont = @"";
 static NSMutableArray<NSString *> *gFonts;
 static char kRingKey, kDecoKey, kGestureKey;
+
+static UIWindow *gOverlay;                  // window chứa nút nổi
+static UIButton *gButton;                   // nút nổi
+static __weak UIViewController *gMenuVC;    // alert menu đang mở (để đóng khi quay màn hình)
 
 static NSString *const kRestartMsg = @"Đã lưu. Vuốt tắt Facebook rồi mở lại để áp dụng cho toàn bộ màn hình.";
 
@@ -35,6 +42,7 @@ static void FBSLoad(void) {
     gFrame  = [d integerForKey:kFrame];
     gEffect = [d integerForKey:kEffect];
     gNameOn = [d boolForKey:kNameOn];
+    gBtn    = [d objectForKey:kBtn] ? [d boolForKey:kBtn] : YES;
     gReal   = [d stringForKey:kRealName] ?: @"";
     gFake   = [d stringForKey:kFakeName] ?: @"";
     gFont   = [d stringForKey:kFont] ?: @"";
@@ -44,6 +52,17 @@ static void FBSSet(NSString *k, id v) {
     [NSUserDefaults.standardUserDefaults setObject:v forKey:k];
     FBSLoad();
 }
+
+#pragma mark - Window nổi (khai báo sớm vì FBSWindows cần biết class này)
+
+@interface FBSOverlayWindow : UIWindow
+@end
+
+@interface FBSHandler : NSObject
++ (void)press:(UILongPressGestureRecognizer *)g;
++ (void)tap:(id)sender;
++ (void)pan:(UIPanGestureRecognizer *)g;
+@end
 
 #pragma mark - Runtime helpers
 
@@ -58,10 +77,14 @@ static void FBSSwizzle(Class c, SEL orig, SEL repl) {
     }
 }
 
+// Danh sách window của app, không gồm window nút nổi.
 static NSArray<UIWindow *> *FBSWindows(void) {
     NSMutableArray *a = [NSMutableArray array];
     for (UIScene *s in UIApplication.sharedApplication.connectedScenes) {
-        if ([s isKindOfClass:UIWindowScene.class]) [a addObjectsFromArray:((UIWindowScene *)s).windows];
+        if (![s isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *w in ((UIWindowScene *)s).windows) {
+            if (![w isKindOfClass:FBSOverlayWindow.class]) [a addObject:w];
+        }
     }
     return a;
 }
@@ -361,6 +384,84 @@ static void FBSApplyTheme(void) {
     for (UIWindow *w in FBSWindows()) [w fbs_setOverrideUserInterfaceStyle:FBSStyle()];
 }
 
+#pragma mark - Nút nổi, tự ẩn khi chụp / quay màn hình
+
+@implementation FBSOverlayWindow
+- (BOOL)canBecomeKeyWindow { return NO; }
+// Chỉ nhận chạm trên nút, mọi chỗ khác cho xuyên xuống app Facebook.
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
+    UIView *v = [super hitTest:p withEvent:e];
+    return (gButton && v && [v isDescendantOfView:gButton]) ? v : nil;
+}
+@end
+
+static BOOL FBSCaptured(void) {
+    return UIScreen.mainScreen.isCaptured;   // true khi đang quay màn hình hoặc phản chiếu (AirPlay)
+}
+
+static void FBSUpdateOverlay(void) {
+    gOverlay.hidden = !gBtn || FBSCaptured();
+}
+
+// Tạo view nằm trong lớp bảo mật: iOS loại nội dung của lớp này khỏi ảnh chụp và video quay.
+// Cách làm: lấy canvas bên trong UITextField có secureTextEntry rồi thêm view của mình vào đó.
+// Phụ thuộc cấu trúc nội bộ của UIKit. Nếu không lấy được canvas thì trả về root (không bảo mật).
+static UIView *FBSSecureHost(UIView *root) {
+    UITextField *f = [[UITextField alloc] initWithFrame:root.bounds];
+    f.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    f.secureTextEntry = YES;
+    [root addSubview:f];
+    [f layoutIfNeeded];
+    id d = f.layer.sublayers.firstObject.delegate;
+    if ([d isKindOfClass:UIView.class] && d != f) {
+        UIView *canvas = d;
+        canvas.userInteractionEnabled = YES;
+        return canvas;
+    }
+    return root;
+}
+
+static void FBSSetupOverlay(UIWindowScene *scene) {
+    if (gOverlay || !scene) return;
+    FBSOverlayWindow *w = [[FBSOverlayWindow alloc] initWithWindowScene:scene];
+    w.windowLevel = UIWindowLevelAlert + 100;
+    w.backgroundColor = UIColor.clearColor;
+    UIViewController *vc = [UIViewController new];
+    vc.view.backgroundColor = UIColor.clearColor;
+    w.rootViewController = vc;
+    w.hidden = NO;                       // không makeKeyAndVisible để không cướp key window của app
+    vc.view.frame = w.bounds;
+
+    UIView *host = FBSSecureHost(vc.view);
+
+    NSArray *pos = [NSUserDefaults.standardUserDefaults arrayForKey:kBtnPos];
+    CGFloat fx = (pos.count == 2) ? [pos[0] doubleValue] : 0.9;
+    CGFloat fy = (pos.count == 2) ? [pos[1] doubleValue] : 0.2;
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.bounds = CGRectMake(0, 0, 44, 44);
+    b.center = CGPointMake(fx * host.bounds.size.width, fy * host.bounds.size.height);
+    b.backgroundColor = RGB(0x5865F2);
+    b.layer.cornerRadius = 22;
+    b.alpha = 0.92;
+    b.tintColor = UIColor.whiteColor;
+    [b setImage:[UIImage systemImageNamed:@"paintbrush.fill"] forState:UIControlStateNormal];
+    [b addTarget:FBSHandler.class action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
+    [b addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:FBSHandler.class action:@selector(pan:)]];
+    [host addSubview:b];
+
+    gOverlay = w;
+    gButton = b;
+    FBSUpdateOverlay();
+}
+
+static void FBSOnCaptureChanged(void) {
+    FBSUpdateOverlay();
+    if (FBSCaptured()) {
+        UIViewController *m = gMenuVC;
+        if (m.presentingViewController) [m dismissViewControllerAnimated:NO completion:nil];
+    }
+}
+
 #pragma mark - Menu
 
 static void FBSMenu(void);
@@ -377,6 +478,8 @@ static UIAlertAction *FBSCancel(NSString *t) {
     return [UIAlertAction actionWithTitle:t style:UIAlertActionStyleCancel handler:nil];
 }
 static void FBSShow(UIAlertController *ac) {
+    if (FBSCaptured()) return;           // đang quay màn hình: không hiện menu
+    gMenuVC = ac;
     [FBSTopVC() presentViewController:ac animated:YES completion:nil];
 }
 static void FBSInfo(NSString *m) {
@@ -497,6 +600,7 @@ static void FBSEffectMenu(void) {
 }
 
 static void FBSMenu(void) {
+    if (FBSCaptured()) return;
     if ([FBSTopVC() isKindOfClass:UIAlertController.class]) return;
     NSArray *themes = @[@"Hệ thống", @"Sáng", @"Tối"];
     NSString *msg = [NSString stringWithFormat:@"Chủ đề: %@\nTên ảo: %@\nPhông: %@",
@@ -509,17 +613,39 @@ static void FBSMenu(void) {
     [ac addAction:FBSAct(@"Phông chữ", ^{ FBSFontMenu(); })];
     [ac addAction:FBSAct(@"Khung avatar", ^{ FBSFrameMenu(); })];
     [ac addAction:FBSAct(@"Hiệu ứng tên", ^{ FBSEffectMenu(); })];
+    [ac addAction:FBSAct(FBSMark(gBtn, @"Nút nổi (bật / tắt)"), ^{
+        FBSSet(kBtn, @(!gBtn));
+        FBSUpdateOverlay();
+        if (!gBtn) FBSInfo(@"Đã tắt nút nổi. Giữ 3 ngón tay trên màn hình khoảng 1 giây để mở lại menu.");
+    })];
     [ac addAction:FBSCancel(@"Đóng")];
     FBSShow(ac);
 }
 
-#pragma mark - Gesture mở menu + áp chủ đề khi có window
+#pragma mark - Handler, gesture mở menu, áp chủ đề khi có window
 
-@interface FBSHandler : NSObject
-@end
 @implementation FBSHandler
 + (void)press:(UILongPressGestureRecognizer *)g {
     if (g.state == UIGestureRecognizerStateBegan) FBSMenu();
+}
++ (void)tap:(id)sender {
+    FBSMenu();
+}
++ (void)pan:(UIPanGestureRecognizer *)g {
+    UIView *v = g.view;
+    UIView *sv = v.superview;
+    if (!sv) return;
+    CGPoint t = [g translationInView:sv];
+    CGFloat w = sv.bounds.size.width, h = sv.bounds.size.height;
+    UIEdgeInsets si = sv.safeAreaInsets;
+    CGPoint c = CGPointMake(v.center.x + t.x, v.center.y + t.y);
+    c.x = MIN(MAX(c.x, 22), w - 22);
+    c.y = MIN(MAX(c.y, si.top + 22), h - si.bottom - 22);
+    v.center = c;
+    [g setTranslation:CGPointZero inView:sv];
+    if (g.state == UIGestureRecognizerStateEnded && w > 0 && h > 0) {
+        [NSUserDefaults.standardUserDefaults setObject:@[@(c.x / w), @(c.y / h)] forKey:kBtnPos];
+    }
 }
 @end
 
@@ -537,6 +663,10 @@ static void FBSMenu(void) {
         g.cancelsTouchesInView = NO;
         [self addGestureRecognizer:g];
         objc_setAssociatedObject(self, &kGestureKey, g, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (!gOverlay && self.windowScene) {
+        __weak UIWindowScene *sc = self.windowScene;
+        dispatch_async(dispatch_get_main_queue(), ^{ FBSSetupOverlay(sc); });
     }
 }
 @end
@@ -556,6 +686,11 @@ static void FBSInit(void) {
                 FBSRegisterFontFile([dir stringByAppendingPathComponent:f]);
             }
         }
+
+        [NSNotificationCenter.defaultCenter addObserverForName:UIScreenCapturedDidChangeNotification
+                                                        object:nil
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(NSNotification *n) { FBSOnCaptureChanged(); }];
 
         FBSSwizzle(UILabel.class, @selector(setText:), @selector(fbs_setText:));
         FBSSwizzle(UILabel.class, @selector(setAttributedText:), @selector(fbs_setAttributedText:));
